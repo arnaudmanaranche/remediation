@@ -68,6 +68,14 @@ describe('applyBaseline', () => {
       expect(applied.suppressed).toBe(result.summary.total);
       expect(applied.result.files).toHaveLength(0);
       expect(applied.result.summary).toEqual({ total: 0, errors: 0, warnings: 0, infos: 0 });
+
+      // A violation introduced after the baseline must stay visible; only the baselined one is suppressed.
+      fs.writeFileSync(path.join(dir, 'B.tsx'), "export const B = () => <div style={{ color: '#00ff00' }} />;\n");
+      const later = await scanProject(dir, allRules);
+      const partial = applyBaseline(later, dir);
+      expect(partial.suppressed).toBe(result.summary.total);
+      expect(partial.result.summary.total).toBe(later.summary.total - result.summary.total);
+      expect(partial.result.files.map(f => path.basename(f.path))).toEqual(['B.tsx']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
