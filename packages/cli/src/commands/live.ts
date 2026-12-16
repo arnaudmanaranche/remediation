@@ -68,7 +68,7 @@ export function registerLiveCommand(program: Command) {
         let lastSummary = result.summary;
         const initialScore = calculateHealthScore(result).current;
         let updates = 0;
-        let projectRuns = 1;
+        let projectRuns = options.projectRules === false ? 0 : 1; // start() ran them once unless disabled
 
         const emit = (added: KeyedViolation[], resolved: KeyedViolation[], warning?: string) => {
           const state: LiveFrameState = {
