@@ -1,0 +1,127 @@
+import { describe, it, expect, afterEach, afterAll } from 'vitest';
+import { scanDocument, scanElement, fixPrompt, describeElement, OVERLAY_ATTR } from './scan.js';
+import { tokensFromConfig } from './tokens.js';
+import { createUaDefaults } from './ua-defaults.js';
+
+const tokens = tokensFromConfig({
+  '#2563eb': 'colors.primary',
+  '#ffffff': 'colors.white',
+  '8px': 'spacing.sm',
+  '16px': 'spacing.md',
+  '24px': 'spacing.lg',
+  '14px': 'typography.sm',
+  '4px': 'radius.sm',
+});
+
+function mount(html: string): HTMLElement {
+  const host = document.createElement('div');
+  host.innerHTML = html;
+  document.body.appendChild(host);
+  return host;
+}
+const ua = createUaDefaults();
+const issues = (el: Element) => scanElement(el, tokens, window, ua);
+const props = (el: Element) => issues(el).map((i) => i.property);
+
+afterEach(() => (document.body.innerHTML = ''));
+afterAll(() => ua.dispose());
+
+describe('scanElement', () => {
+  it('accepts values that are exactly tokens', () => {
+    const host = mount(`<p style="color:#2563eb;background-color:#fff;padding:16px;margin-top:24px;border-radius:4px;font-size:14px">x</p>`);
+    expect(issues(host.firstElementChild!)).toEqual([]);
+  });
+
+  it('flags an off-token colour with the nearest token and marks a near miss', () => {
+    const host = mount(`<p style="color:#2563ec">x</p>`);
+    const [issue] = issues(host.firstElementChild!);
+    expect(issue).toMatchObject({ property: 'color', value: '#2563ec', nearMiss: true, nearest: { name: 'colors.primary', value: '#2563eb' } });
+  });
+
+  it('does not call a distant colour a near miss', () => {
+    const host = mount(`<p style="color:#ff00ff">x</p>`);
+    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', nearMiss: false });
+  });
+
+  it('flags off-scale spacing and suggests the closest step', () => {
+    const host = mount(`<div style="padding-left:17px">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([
+      { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' }, nearMiss: true },
+    ]);
+  });
+
+  it('flags radius and font-size', () => {
+    const host = mount(`<div style="border-radius:5px;font-size:15px">x</div>`);
+    expect(props(host.firstElementChild!).sort()).toEqual(['border-top-left-radius', 'font-size'].sort());
+  });
+
+  it('ignores zero, auto, transparent and unrelated values', () => {
+    const host = mount(`<div style="padding:0;margin-top:auto;background-color:transparent">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([]);
+  });
+
+  it('does not report horizontal margins (auto margins resolve to layout-dependent px)', () => {
+    const host = mount(`<div style="margin-left:13px;margin-right:13px">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([]);
+    const v = mount(`<div style="margin-top:13px">x</div>`);
+    expect(props(v.firstElementChild!)).toEqual(['margin-top']);
+  });
+
+  it('reports border colour only when there is a visible border', () => {
+    const none = mount(`<div style="border-color:#ff0000">x</div>`);
+    expect(props(none.firstElementChild!)).not.toContain('border-color');
+    const some = mount(`<div style="border:1px solid #ff0000">x</div>`);
+    expect(props(some.firstElementChild!)).toContain('border-color');
+  });
+
+  it('reports a font-size/colour once, on the element that sets it, not on every descendant', () => {
+    const host = mount(`<div style="font-size:15px;color:#ff00ff"><span>child</span></div>`);
+    const parent = host.firstElementChild!;
+    expect(props(parent)).toEqual(expect.arrayContaining(['font-size', 'color']));
+    // jsdom may or may not inherit; either way the child must not repeat the parent's value
+    expect(props(parent.firstElementChild!)).not.toContain('font-size');
+  });
+});
+
+describe('scanDocument', () => {
+  it('returns drifting elements only, with labels', () => {
+    mount(`<div><button class="cta primary" style="padding:17px">ok</button><p style="padding:16px">fine</p></div>`);
+    const drifts = scanDocument(tokens);
+    expect(drifts).toHaveLength(1);
+    expect(drifts[0].label).toBe('button.cta');
+    expect(drifts[0].issues.length).toBe(4); // padding top/right/bottom/left
+  });
+
+  it('skips the overlay itself and svg internals', () => {
+    mount(`<div ${OVERLAY_ATTR}=""><i style="padding:17px"></i></div><svg><path style="padding:17px"/></svg>`);
+    expect(scanDocument(tokens)).toEqual([]);
+  });
+});
+
+describe('describeElement / fixPrompt', () => {
+  it('labels by tag and first class', () => {
+    const host = mount(`<section class="hero big"></section><b></b>`);
+    expect(describeElement(host.children[0])).toBe('section.hero');
+    expect(describeElement(host.children[1])).toBe('b');
+  });
+
+  it('builds an agent prompt naming the component and the replacements', () => {
+    const host = mount(`<div style="padding-left:17px">x</div>`);
+    const element = host.firstElementChild!;
+    const prompt = fixPrompt({ element, label: 'div', component: 'Card', issues: issues(element) });
+    expect(prompt).toContain('`Card` component');
+    expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
+  });
+});
+
+describe('browser defaults are not drift', () => {
+  it('ignores native margins, heading sizes, link colour and button padding', () => {
+    const host = mount(`<h2>t</h2><p>p</p><a href="#">l</a><ul><li>i</li></ul><button>b</button>`);
+    for (const el of Array.from(host.children)) expect(issues(el), el.tagName).toEqual([]);
+  });
+
+  it('still flags an author override of a default', () => {
+    const host = mount(`<p style="margin-bottom:13px">p</p>`);
+    expect(props(host.firstElementChild!)).toEqual(['margin-bottom']);
+  });
+});
