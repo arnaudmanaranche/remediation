@@ -110,6 +110,12 @@ export class LiveSession {
         outcome.projectDirty = true;
         return outcome;
       }
+      // Config is temporarily invalid: keep the old one, but an "unknown file"
+      // event still means something changed, so reconcile with it.
+      if (relPaths.includes('')) {
+        outcome.filesUpdated += this.sync();
+        outcome.projectDirty = true;
+      }
     }
 
     for (const rel of relPaths) {

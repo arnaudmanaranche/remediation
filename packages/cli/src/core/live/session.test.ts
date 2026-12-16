@@ -118,6 +118,22 @@ describe('LiveSession parity with a cold scan', () => {
     }
   );
 
+  it('still reconciles an unknown-file event while the config is invalid', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    write('remediation.config.js', 'module.exports = {');           // mid-edit, broken
+    write('src/A.tsx', 'export const A = () => <div />;\n');         // real change, event had no filename
+    const outcome = s.applyChanges(['']);
+
+    expect(outcome.configReloaded).toBe(false);
+    expect(outcome.configError).toBeTruthy();
+    expect(outcome.filesUpdated).toBeGreaterThanOrEqual(1); // A.tsx (+ the config file, itself scanned)
+    expect(outcome.projectDirty).toBe(true);
+    expect(s.snapshot().files.filter(f => f.path.endsWith('A.tsx'))).toHaveLength(0);
+  });
+
   it('executes the config module once per reload', async () => {
     write('src/A.tsx', comp('A', '#ff0000'));
     const g = globalThis as unknown as { __cfgLoads?: number };
