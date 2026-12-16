@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/arnaudmanaranche/remediation/compare/remediation-v1.2.0...remediation-v1.3.0) (2026-12-16)
+
+
+### Features
+
+* **cli:** add live --serve, a read-only local feed for dev overlays ([#23](https://github.com/arnaudmanaranche/remediation/issues/23)) ([49e1841](https://github.com/arnaudmanaranche/remediation/commit/49e1841e8d4aa2644f8d626c7e074d858b14287d))
+
 ## [1.2.0](https://github.com/arnaudmanaranche/remediation/compare/remediation-v1.1.0...remediation-v1.2.0) (2026-12-16)
 
 
