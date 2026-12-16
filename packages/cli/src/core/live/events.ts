@@ -7,7 +7,7 @@ import { KeyedViolation } from './diff';
  * The wire format of live mode, shared by `--json` (NDJSON on stdout) and
  * `--serve` (HTTP/SSE) so both feeds carry identical events.
  */
-export interface ViolationEvent {
+interface ViolationEvent {
   id: string;
   rule: string;
   severity: string;
@@ -52,7 +52,7 @@ export interface ErrorEvent {
 
 export type LiveEvent = ReadyEvent | UpdateEvent | ErrorEvent;
 
-export function toViolationEvent(root: string, k: KeyedViolation): ViolationEvent {
+function toViolationEvent(root: string, k: KeyedViolation): ViolationEvent {
   const v = k.violation;
   return {
     id: k.id,
