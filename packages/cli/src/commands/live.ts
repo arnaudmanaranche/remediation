@@ -1,4 +1,5 @@
 import { Command } from 'commander';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import pc from 'picocolors';
@@ -7,10 +8,15 @@ import { LiveSession } from '../core/live/session';
 import { watchDirectory } from '../core/live/watcher';
 import { keyViolations, diffViolations, summariesEqual, KeyedViolation } from '../core/live/diff';
 import { renderFrame, renderLogLines, LiveFrameState } from '../core/live/render';
+import { buildReadyEvent, buildUpdateEvent, buildErrorEvent } from '../core/live/events';
 import { calculateHealthScore } from '../core/score';
+import { startLiveServer, LiveServer } from '../core/live/server';
+import { version } from '../../package.json';
 import { withTelemetry } from '../telemetry/instrument';
 
 const PROJECT_RULES_DEBOUNCE_MS = 1000;
+const DEFAULT_SERVE_PORT = '7421';
+const MIN_TOKEN_LENGTH = 12;
 
 interface LiveOptions {
   json?: boolean;
@@ -18,19 +24,9 @@ interface LiveOptions {
   failOn?: string;
   projectRules?: boolean;
   ignoreBaseline?: boolean;
-}
-
-function toEvent(root: string, k: KeyedViolation) {
-  const v = k.violation;
-  return {
-    id: k.id,
-    rule: v.rule,
-    severity: v.severity,
-    file: path.relative(path.resolve(root), path.resolve(v.file)).split(path.sep).join('/'),
-    line: v.line,
-    column: v.column,
-    message: v.message,
-  };
+  serve?: boolean;
+  port?: string;
+  token?: string;
 }
 
 export function registerLiveCommand(program: Command) {
@@ -41,6 +37,9 @@ export function registerLiveCommand(program: Command) {
     .option('--once', 'Scan once, print, and exit (exit code 1 per --fail-on) — for CI', false)
     .option('--fail-on <severity>', 'With --once: exit 1 on this severity or worse (error, warning)', 'error')
     .option('--no-project-rules', 'Skip global rules (drift, token-bypass): faster, but scores differ from `scan`')
+    .option('--serve', 'Also serve a read-only feed on 127.0.0.1 (GET /state, SSE /events) for dev overlays', false)
+    .option('--port <port>', 'With --serve: port to listen on (0 = pick a free one)', DEFAULT_SERVE_PORT)
+    .option('--token <token>', 'With --serve: fixed access token (default: random per run)')
     .option('--ignore-baseline', 'Ignore .remediation-baseline.json even if it exists', false)
     .argument('[path]', 'Directory to watch', '.')
     .action(async (watchPath: string, options: LiveOptions, command: Command) => {
@@ -52,6 +51,24 @@ export function registerLiveCommand(program: Command) {
         }
         if (!['error', 'warning'].includes(options.failOn ?? 'error')) {
           console.error(pc.red(`--fail-on must be "error" or "warning", got "${options.failOn}"`));
+          process.exitCode = 2;
+          return;
+        }
+
+        const port = Number(options.port ?? DEFAULT_SERVE_PORT);
+        if (options.serve) {
+          const problem =
+            options.once ? '--serve cannot be combined with --once' :
+            !/^\d+$/.test(options.port ?? DEFAULT_SERVE_PORT) || port > 65535 ? `--port must be 0-65535, got "${options.port}"` :
+            options.token !== undefined && options.token.length < MIN_TOKEN_LENGTH ? `--token must be at least ${MIN_TOKEN_LENGTH} characters` :
+            undefined;
+          if (problem) {
+            console.error(pc.red(problem));
+            process.exitCode = 2;
+            return;
+          }
+        } else if (options.token !== undefined || options.port !== DEFAULT_SERVE_PORT) {
+          console.error(pc.red('--port and --token only apply with --serve'));
           process.exitCode = 2;
           return;
         }
@@ -70,22 +87,33 @@ export function registerLiveCommand(program: Command) {
         let updates = 0;
         let projectRuns = options.projectRules === false ? 0 : 1; // start() ran them once unless disabled
 
+        let server: LiveServer | undefined;
+        const token = options.token ?? crypto.randomBytes(16).toString('hex');
+        if (options.serve) {
+          try {
+            server = await startLiveServer({
+              port,
+              token,
+              version,
+              getState: () => buildReadyEvent(watchPath, result, keys, session.filesWatched),
+            });
+          } catch (error) {
+            console.error(pc.red(`could not start feed server: ${error instanceof Error ? error.message : String(error)}`));
+            process.exitCode = 1;
+            return;
+          }
+        }
+
         const emit = (added: KeyedViolation[], resolved: KeyedViolation[], warning?: string) => {
           const state: LiveFrameState = {
             root: watchPath, result, initialScore, added, resolved,
             filesWatched: session.filesWatched, updatedAt: new Date(), warning,
+            feed: server ? { url: server.url, token } : undefined,
           };
+          const event = buildUpdateEvent(watchPath, result, added, resolved, warning, state.updatedAt);
+          server?.broadcast(event);
           if (options.json) {
-            const { current } = calculateHealthScore(result);
-            console.log(JSON.stringify({
-              type: warning && added.length + resolved.length === 0 ? 'error' : 'update',
-              at: state.updatedAt.toISOString(),
-              score: current,
-              summary: result.summary,
-              added: added.map(a => toEvent(watchPath, a)),
-              resolved: resolved.map(r => toEvent(watchPath, r)),
-              ...(warning ? { warning } : {}),
-            }));
+            console.log(JSON.stringify(event));
           } else if (process.stdout.isTTY) {
             process.stdout.write('\x1b[2J\x1b[H' + renderFrame(state) + '\n');
           } else {
@@ -94,8 +122,10 @@ export function registerLiveCommand(program: Command) {
         };
 
         const reportError = (message: string) => {
+          const event = buildErrorEvent(message);
+          server?.broadcast(event);
           if (options.json) {
-            console.log(JSON.stringify({ type: 'error', at: new Date().toISOString(), message }));
+            console.log(JSON.stringify(event));
           } else {
             console.error(pc.red(`live: ${message}`));
           }
@@ -116,17 +146,20 @@ export function registerLiveCommand(program: Command) {
 
         // Initial frame: everything currently present counts as "added" for NDJSON consumers.
         if (options.json) {
-          const { current } = calculateHealthScore(result);
-          console.log(JSON.stringify({
-            type: 'ready', at: new Date().toISOString(), score: current, summary: result.summary,
-            files: session.filesWatched,
-            violations: [...keys].map(([id, violation]) => toEvent(watchPath, { id, violation })),
-          }));
+          console.log(JSON.stringify(buildReadyEvent(watchPath, result, keys, session.filesWatched)));
         } else {
           emit([], []);
         }
+        if (server && (options.json || !process.stdout.isTTY)) {
+          // A TTY shows the feed in the frame; machine/log output gets it once, here.
+          if (options.json) {
+            console.log(JSON.stringify({ type: 'listening', at: new Date().toISOString(), url: server.url, token }));
+          } else {
+            console.log(`feed: ${server.url}  token: ${token}`);
+          }
+        }
 
-        span?.setAttributes({ 'live.once': Boolean(options.once), 'live.files_watched': session.filesWatched });
+        span?.setAttributes({ 'live.once': Boolean(options.once), 'live.serve': Boolean(options.serve), 'live.files_watched': session.filesWatched });
 
         if (options.once) {
           const failing = options.failOn === 'warning'
@@ -182,6 +215,7 @@ export function registerLiveCommand(program: Command) {
           // old Linux Node, EMFILE/ENOSPC, EACCES) — it never reaches the 'error' event.
           reportError(`could not start file watcher: ${error instanceof Error ? error.message : String(error)}`);
           process.exitCode = 1;
+          await server?.close();
           recordSessionAttributes();
           return;
         }
@@ -196,6 +230,7 @@ export function registerLiveCommand(program: Command) {
           process.once('SIGTERM', stopWatching);
         });
         await chain;
+        await server?.close();
 
         recordSessionAttributes();
       });

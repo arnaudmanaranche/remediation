@@ -15,7 +15,7 @@ never file paths, source code, cluster values, or config contents:
 - `analyze`: `analyze.design_values_count`, `analyze.proposals_count`, `analyze.codemod`
 - `design`: `design.proposals_count`, `design.output_path`
 - `primitives`: `primitives.proposals_count`, `primitives.tokens_import`, `primitives.output_path`
-- `live`: one session span (not one per save): `live.once` and `live.files_watched` always;
+- `live`: one session span (not one per save): `live.once`, `live.serve` (boolean — never the port or token) and `live.files_watched` always;
   `live.updates`, `live.project_rule_runs`, `live.duration_s` only in watch mode
   (`--once` returns before they are recorded). Flushed on SIGINT/SIGTERM.
 - `components`: `components.detected_count`, `components.emitted_count`,

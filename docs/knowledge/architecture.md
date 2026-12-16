@@ -57,6 +57,13 @@ file → `FileViolation | null`), `detectProjectViolations` (global rules),
   (recursive `fs.watch` on macOS) reconcile the subtree. Watcher failures — both
   async (`error` event) and synchronous (`fs.watch` throwing at start) — emit an
   `error` event and exit 1.
+- `live/events.ts`: the wire format (`ready`/`update`/`error`), shared by `--json`
+  (NDJSON) and `--serve`, so both feeds are identical. `live/server.ts`
+  (`startLiveServer`): read-only `node:http` feed on 127.0.0.1 — token, loopback
+  `Host`/`Origin` checks, CORS only for loopback origins, GET/OPTIONS only, capped SSE
+  clients. `commands/live.ts` broadcasts every update/error to it and serves
+  `GET /state` from the live `result`/`keys`. This is the transport for the planned
+  browser overlay.
 - Uses the `scan` rule engine only — the `analyze` pipeline (clustering) is
   whole-project and not part of live mode.
 

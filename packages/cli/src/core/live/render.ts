@@ -15,6 +15,8 @@ export interface LiveFrameState {
   updatedAt: Date;
   /** Shown as a warning line (e.g. config failed to load). */
   warning?: string;
+  /** `--serve` feed; shown in the TTY frame (the screen is redrawn, so it can't be printed once). */
+  feed?: { url: string; token: string };
 }
 
 const MAX_CHANGES = 8;
@@ -83,6 +85,10 @@ export function renderFrame(state: LiveFrameState): string {
     }
   } else {
     lines.push('', pc.green('✓ No violations'));
+  }
+
+  if (state.feed) {
+    lines.push('', `${pc.bold('Feed')} ${pc.cyan(state.feed.url)}  ${pc.dim('token')} ${state.feed.token}`);
   }
 
   lines.push('', pc.dim(`watching ${state.filesWatched} files · updated ${state.updatedAt.toLocaleTimeString()} · Ctrl+C to exit`));
