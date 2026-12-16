@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import {
   scanProject,
@@ -55,7 +54,7 @@ describe('scanner building blocks', () => {
 
 describe('applyBaseline', () => {
   it('suppresses baselined violations and recomputes the summary', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remediation-baseline-'));
+    const dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-baseline-'));
     try {
       fs.writeFileSync(path.join(dir, 'A.tsx'), "export const A = () => <div style={{ color: '#ff0000' }} />;\n");
       const result = await scanProject(dir, allRules);

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { LiveSession } from './session';
 import { scanProject, collectFiles, createScanContext, isScannableFile, DEFAULT_EXTENSIONS } from '../scanner';
@@ -31,7 +30,9 @@ const expectParity = async (session: LiveSession) => {
 };
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remediation-live-'));
+  // Not os.tmpdir(): on Linux that is /tmp, which the default `tmp` ignore
+  // pattern substring-matches, so nothing would be scanned (see TODO.md).
+  dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-live-'));
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
