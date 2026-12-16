@@ -94,7 +94,8 @@ describe('LiveSession parity with a cold scan', () => {
       const s = new LiveSession(dir, allRules, { baseline: false });
       await s.start();
 
-      fs.symlinkSync(outside, path.join(dir, 'src/link'), 'dir');
+      // 'junction' needs no privilege on Windows (plain dir symlinks need Developer Mode); ignored elsewhere
+      fs.symlinkSync(outside, path.join(dir, 'src/link'), 'junction');
       const outcome = s.applyChanges(['src/link', 'src/link/Out.tsx']);
       expect(outcome.filesUpdated).toBe(0);
       expect(s.snapshot().files.some(f => f.path.includes('Out.tsx'))).toBe(false);
