@@ -7,6 +7,8 @@ Exit code 1 on `error`-severity violations for CI.
 
 pnpm monorepo (`pnpm@11.1.2`), workspace = `packages/*`:
 - `packages/cli` — the published npm package `remediation` (the product).
+- `packages/overlay` — npm package `remediation-overlay`: dev-only React overlay that
+  will show token drift in the running app (feed: `remediation live --serve`). Scaffold only so far, private, unreleased.
 - `packages/website` — marketing/docs SPA, not published.
 
 ## Knowledge base (read before diving in)
@@ -34,8 +36,8 @@ Existing top-level docs remain the source of truth for their topics:
 
 ## Quick reference
 
-- Build CLI: `pnpm --filter './packages/cli' run build`
-- Test CLI: `pnpm --filter './packages/cli' run test` (vitest)
+- Build CLI: `pnpm --filter './packages/cli' run build` (both packages: `pnpm build`)
+- Test CLI: `pnpm --filter './packages/cli' run test` (vitest; both packages: `pnpm test`)
 - Dead-code check: `pnpm knip`
 - Manual run: `node packages/cli/dist/index.js analyze fixtures/bad-ds --codemod`
 
