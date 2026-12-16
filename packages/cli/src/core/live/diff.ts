@@ -8,8 +8,8 @@ export interface KeyedViolation {
 }
 
 /**
- * Identity = rule + project-relative file + message + nth occurrence of that
- * triple in the file (ordered by position). Inserting a line above a violation
+ * Identity = JSON `[rule, project-relative file, message, n]` where n is the
+ * nth occurrence of that triple in the file (ordered by position). Inserting a line above a violation
  * changes its `line` but not its id, so edits don't look like resolve+re-add.
  */
 export function keyViolations(result: ScanResult, root: string): Map<string, Violation> {
@@ -21,10 +21,12 @@ export function keyViolations(result: ScanResult, root: string): Map<string, Vio
     const seen = new Map<string, number>();
 
     for (const v of sorted) {
-      const base = `${v.rule}::${rel}::${v.message}`;
+      // JSON-encode the tuple: a delimiter string could appear inside a path or
+      // message and make two different violations collide on the same id.
+      const base = JSON.stringify([v.rule, rel, v.message]);
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
-      keyed.set(`${base}::${n}`, v);
+      keyed.set(JSON.stringify([v.rule, rel, v.message, n]), v);
     }
   }
 

@@ -11,6 +11,21 @@ const result = (...violations: Violation[]): ScanResult => ({
   riskScore: 0,
 });
 
+describe('violation ids', () => {
+  it('do not collide when a message or path contains the old "::" delimiter', () => {
+    // old format flattened both of these to "r::a::b::c::1"
+    const res: ScanResult = {
+      files: [
+        { path: '/proj/a', violations: [{ ...v(1, 'b::c'), file: '/proj/a', rule: 'r' }], riskScore: 0 },
+        { path: '/proj/a::b', violations: [{ ...v(1, 'c'), file: '/proj/a::b', rule: 'r' }], riskScore: 0 },
+      ],
+      summary: { total: 2, errors: 0, warnings: 2, infos: 0 },
+      riskScore: 0,
+    };
+    expect(keyViolations(res, '/proj').size).toBe(2);
+  });
+});
+
 describe('diffViolations', () => {
   it('is stable when lines shift (no resolve + re-add)', () => {
     const prev = keyViolations(result(v(10), v(20, 'other')), '/proj');
@@ -24,7 +39,7 @@ describe('diffViolations', () => {
     const d = diffViolations(prev, next);
     expect(d.added).toHaveLength(1);
     expect(d.resolved).toHaveLength(0);
-    expect(d.added[0].id).toBe('colors/hardcoded::src/A.tsx::hardcoded #f00::3');
+    expect(d.added[0].id).toBe('["colors/hardcoded","src/A.tsx","hardcoded #f00",3]');
   });
 
   it('reports resolved violations', () => {
