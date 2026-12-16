@@ -55,7 +55,7 @@ function isBaselineViolation(v: unknown): v is BaselineViolation {
   if (!v || typeof v !== 'object') return false;
   const b = v as Record<string, unknown>;
   return typeof b.rule === 'string' && typeof b.file === 'string' &&
-    typeof b.line === 'number' && typeof b.message === 'string';
+    typeof b.line === 'number' && typeof b.column === 'number' && typeof b.message === 'string';
 }
 
 function loadBaseline(projectPath: string): BaselineViolation[] | null {

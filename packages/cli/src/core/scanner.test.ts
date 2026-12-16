@@ -69,6 +69,25 @@ describe('applyBaseline with a malformed baseline file', () => {
     }
   });
 
+  it('ignores baseline entries that lack a required field (e.g. column)', async () => {
+    const dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-baseline-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'A.tsx'), "export const A = () => <div style={{ color: '#ff0000' }} />;\n");
+      const result = await scanProject(dir, allRules);
+      const v = result.files[0].violations[0];
+      const complete = { rule: v.rule, file: 'A.tsx', line: v.line, column: v.column, message: v.message };
+      const { column: _omit, ...noColumn } = complete;
+
+      fs.writeFileSync(path.join(dir, '.remediation-baseline.json'), JSON.stringify({ violations: [noColumn] }));
+      expect(applyBaseline(result, dir).suppressed).toBe(0);
+
+      fs.writeFileSync(path.join(dir, '.remediation-baseline.json'), JSON.stringify({ violations: [complete] }));
+      expect(applyBaseline(result, dir).suppressed).toBe(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('ignores malformed entries inside a valid violations array', async () => {
     const dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-baseline-'));
     try {
