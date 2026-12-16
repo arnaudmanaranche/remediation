@@ -39,9 +39,12 @@ jobs:
         # release; `pnpm publish` would then fail on a private package. Skip it loudly instead.
         run: |
           if [ "$(node -p "require('./packages/overlay/package.json').private === true")" = "true" ]; then
-            echo "::warning::remediation-overlay is private: not publishing ${{ github.event.release.tag_name }}"
+            echo "::warning::remediation-overlay is private: not publishing $RELEASE_TAG"
           else
             pnpm publish --filter remediation-overlay --no-git-checks
           fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Passed via env, never interpolated into the script: a crafted tag name must not
+          # be able to inject shell into a job that holds NPM_TOKEN.
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
