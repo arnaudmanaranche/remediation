@@ -153,7 +153,8 @@ export function registerLiveCommand(program: Command) {
         if (server && (options.json || !process.stdout.isTTY)) {
           // A TTY shows the feed in the frame; machine/log output gets it once, here.
           if (options.json) {
-            console.log(JSON.stringify({ type: 'listening', at: new Date().toISOString(), url: server.url, token }));
+            // stderr, not stdout: stdout must stay a pure ready/update/error NDJSON stream.
+            console.error(JSON.stringify({ type: 'listening', at: new Date().toISOString(), url: server.url, token }));
           } else {
             console.log(`feed: ${server.url}  token: ${token}`);
           }
