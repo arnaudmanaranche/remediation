@@ -7,7 +7,8 @@ import {
   createScanContext,
   collectFiles,
   scanFile,
-  runProjectRules,
+  detectProjectViolations,
+  mergeFileViolations,
   buildScanResult,
   DEFAULT_EXTENSIONS,
 } from './scanner';
@@ -29,8 +30,8 @@ describe('scanner building blocks', () => {
       const result = scanFile({ path: file, content: fs.readFileSync(file, 'utf-8') }, ctx);
       if (result) fileViolations.push(result);
     }
-    await runProjectRules(FIXTURE, ctx, fileViolations);
-    const actual = buildScanResult(fileViolations);
+    const projectViolations = await detectProjectViolations(FIXTURE, ctx);
+    const actual = buildScanResult(mergeFileViolations(fileViolations, projectViolations));
 
     expect(actual.summary).toEqual(expected.summary);
     expect(actual.riskScore).toBe(expected.riskScore);

@@ -1,0 +1,173 @@
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
+import { FileViolation, Rule, ScanResult } from '../types';
+import {
+  ScanContext,
+  DEFAULT_EXTENSIONS,
+  buildScanResult,
+  collectFiles,
+  createScanContext,
+  detectProjectViolations,
+  isScannableFile,
+  mergeFileViolations,
+  scanFile,
+} from '../scanner';
+import { applyBaseline } from '../baseline';
+
+const CONFIG_FILE = 'remediation.config.js';
+
+export interface LiveSessionOptions {
+  extensions?: string[];
+  /** Run the global rules (`drift`, `token-bypass`). Off = faster, but scores differ from `scan`. */
+  projectRules?: boolean;
+  /** Apply `.remediation-baseline.json` like `scan` does. */
+  baseline?: boolean;
+}
+
+export interface ChangeOutcome {
+  /** Files whose cached result was recomputed or dropped. */
+  filesUpdated: number;
+  /** The config file changed and everything was rescanned. */
+  configReloaded: boolean;
+  /** Global rules may now be stale and should be re-run. */
+  projectDirty: boolean;
+  /** Config failed to load; the previous config is still in effect. */
+  configError?: string;
+}
+
+interface CacheEntry {
+  hash: string;
+  result: FileViolation | null;
+}
+
+/**
+ * Incremental scan state for a directory. File rules are cached per file by
+ * content hash; global rules are cached as a whole and re-run on demand via
+ * `refreshProjectRules()` because one edit can affect other files.
+ *
+ * Invariant (tested): `snapshot()` equals a cold `scanProject` of the same tree.
+ */
+export class LiveSession {
+  private ctx: ScanContext;
+  private readonly cache = new Map<string, CacheEntry>();
+  private projectCache: FileViolation[] = [];
+  private readonly extensions: string[];
+  private readonly runProjectRules: boolean;
+  private readonly useBaseline: boolean;
+
+  constructor(
+    readonly root: string,
+    private readonly rules: Rule[],
+    options: LiveSessionOptions = {}
+  ) {
+    if (!fs.statSync(root).isDirectory()) {
+      throw new Error(`live mode needs a directory, got a file: ${root}`);
+    }
+    this.extensions = options.extensions ?? DEFAULT_EXTENSIONS;
+    this.runProjectRules = options.projectRules ?? true;
+    this.useBaseline = options.baseline ?? true;
+    this.ctx = createScanContext(root, rules);
+  }
+
+  get filesWatched(): number {
+    return this.cache.size;
+  }
+
+  /** Initial full scan. */
+  async start(): Promise<void> {
+    this.sync();
+    await this.refreshProjectRules();
+  }
+
+  /** Reconcile the cache with the tree on disk (adds, edits, deletes). */
+  sync(): number {
+    const onDisk = new Set(collectFiles(this.root, this.extensions, this.ctx.config));
+    let updated = 0;
+
+    for (const file of this.cache.keys()) {
+      if (!onDisk.has(file)) {
+        this.cache.delete(file);
+        updated++;
+      }
+    }
+    for (const file of onDisk) if (this.refreshFile(file)) updated++;
+    return updated;
+  }
+
+  /** Apply watcher events (paths relative to `root`). */
+  applyChanges(relPaths: string[]): ChangeOutcome {
+    const outcome: ChangeOutcome = { filesUpdated: 0, configReloaded: false, projectDirty: false };
+
+    if (relPaths.some(p => p === '' || (path.basename(p) === CONFIG_FILE && path.dirname(p) === '.'))) {
+      const reload = this.reloadConfig();
+      outcome.configReloaded = reload.reloaded;
+      outcome.configError = reload.error;
+      if (reload.reloaded) {
+        this.cache.clear();
+        outcome.filesUpdated = this.sync();
+        outcome.projectDirty = true;
+        return outcome;
+      }
+    }
+
+    for (const rel of relPaths) {
+      if (!rel || !isScannableFile(this.root, rel, this.extensions, this.ctx.config)) continue;
+      outcome.projectDirty = true;
+      if (this.refreshFile(path.join(this.root, rel))) outcome.filesUpdated++;
+    }
+
+    return outcome;
+  }
+
+  async refreshProjectRules(): Promise<void> {
+    this.projectCache = this.runProjectRules && this.ctx.projectRules.length > 0
+      ? await detectProjectViolations(this.root, this.ctx)
+      : [];
+  }
+
+  snapshot(): ScanResult {
+    const fileResults = [...this.cache.values()]
+      .map(e => e.result)
+      .filter((r): r is FileViolation => r !== null);
+    const merged = mergeFileViolations(fileResults, this.projectCache);
+    merged.sort((a, b) => a.path.localeCompare(b.path));
+
+    const result = buildScanResult(merged);
+    return this.useBaseline ? applyBaseline(result, this.root).result : result;
+  }
+
+  /** Recompute one file if its content changed (or it was deleted). Returns true if the cache changed. */
+  private refreshFile(file: string): boolean {
+    let content: string;
+    try {
+      content = fs.readFileSync(file, 'utf-8');
+    } catch {
+      return this.cache.delete(file);
+    }
+
+    const hash = crypto.createHash('sha1').update(content).digest('hex');
+    if (this.cache.get(file)?.hash === hash) return false;
+
+    this.cache.set(file, { hash, result: scanFile({ path: file, content }, this.ctx) });
+    return true;
+  }
+
+  private reloadConfig(): { reloaded: boolean; error?: string } {
+    const configPath = path.resolve(this.root, CONFIG_FILE);
+
+    // loadConfig() swallows errors and falls back to defaults; a half-typed
+    // config would silently reset ignores/rules. Pre-check and keep the old one.
+    if (fs.existsSync(configPath)) {
+      try {
+        delete require.cache[require.resolve(configPath)];
+        require(configPath);
+      } catch (error) {
+        return { reloaded: false, error: (error as Error).message };
+      }
+    }
+
+    this.ctx = createScanContext(this.root, this.rules);
+    return { reloaded: true };
+  }
+}

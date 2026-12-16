@@ -60,6 +60,24 @@ Shorthand for `scan --rule colors/,spacing/,typography/,radius/,shadows/`. Runs 
 | `--save-baseline` | Save current violations as baseline |
 | `--ignore-baseline` | Ignore baseline file even if it exists |
 
+### Live — Watch drift in real time
+
+```bash
+remediation live [path]
+```
+
+Watches a directory and redraws the health score, a "since start" delta, the violations added/resolved by your last save, and the top offending files as you edit. Uses the same rules and score as `scan`, so the numbers match a cold `scan`. Needs a directory (not a single file). Non-TTY output (pipes, CI logs) falls back to one plain line per change.
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Emit NDJSON events: `ready` (full violation list) then `update` (`score`, `summary`, `added[]`, `resolved[]`; each violation has a stable `id`) |
+| `--once` | Scan once, print, and exit — for CI. Exit code 1 per `--fail-on` |
+| `--fail-on <severity>` | With `--once`: fail on `error` (default) or `warning` |
+| `--no-project-rules` | Skip the global `drift`/`token-bypass` rules (faster, but scores differ from `scan`) |
+| `--ignore-baseline` | Ignore baseline file even if it exists |
+
+File rules re-run per saved file; the global rules (`drift`, `token-bypass`) re-run about a second after the last change. Editing `remediation.config.js` reloads everything; if the new config fails to load, the previous one stays in effect and a warning is shown. Stop with Ctrl+C.
+
 ### Analyze — Design system analysis + codemod
 
 ```bash

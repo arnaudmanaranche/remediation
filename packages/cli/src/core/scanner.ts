@@ -44,36 +44,51 @@ export function scanFile(file: FileContent, ctx: ScanContext): FileViolation | n
   return { path: file.path, violations, riskScore: calculateFileRiskScore(violations) };
 }
 
-/** Run the global rules and merge their violations into `fileViolations` (mutates it). */
-export async function runProjectRules(
+/**
+ * Merge `extra` violations into `base` per file. Returns new objects and never
+ * mutates its inputs (so cached per-file results stay reusable).
+ */
+export function mergeFileViolations(base: FileViolation[], extra: FileViolation[]): FileViolation[] {
+  const merged = new Map<string, FileViolation>();
+  for (const f of base) merged.set(f.path, { ...f, violations: [...f.violations] });
+
+  for (const f of extra) {
+    const existing = merged.get(f.path);
+    if (existing) {
+      existing.violations.push(...f.violations);
+      existing.riskScore = calculateFileRiskScore(existing.violations);
+    } else {
+      merged.set(f.path, { ...f, violations: [...f.violations] });
+    }
+  }
+
+  return [...merged.values()];
+}
+
+/** Run the global rules; returns their violations grouped per file. */
+export async function detectProjectViolations(
   projectPath: string,
   ctx: ScanContext,
-  fileViolations: FileViolation[],
   progress?: ScanProgress
-): Promise<void> {
+): Promise<FileViolation[]> {
+  const result: FileViolation[] = [];
+
   for (const rule of ctx.projectRules) {
     progress?.onProjectRule?.(rule.name);
 
     if (rule.detectProject) {
       const violations = await rule.detectProject(projectPath);
       const filtered = filterViolationsByConfig(violations, ctx.config);
-      const grouped = groupViolationsByFile(filtered);
-
-      for (const [filePath, ruleViolations] of grouped) {
-        const existing = fileViolations.find(f => f.path === filePath);
-        if (existing) {
-          existing.violations.push(...ruleViolations);
-          existing.riskScore = calculateFileRiskScore(existing.violations);
-        } else {
-          fileViolations.push({
-            path: filePath,
-            violations: ruleViolations,
-            riskScore: calculateFileRiskScore(ruleViolations),
-          });
-        }
-      }
+      const grouped: FileViolation[] = [...groupViolationsByFile(filtered)].map(([filePath, vs]) => ({
+        path: filePath,
+        violations: vs,
+        riskScore: calculateFileRiskScore(vs),
+      }));
+      result.push(...grouped);
     }
   }
+
+  return result;
 }
 
 /** Aggregate per-file results into a `ScanResult` (summary + overall risk). */
@@ -104,9 +119,9 @@ export async function scanProject(
     if (result) fileViolations.push(result);
   }
 
-  await runProjectRules(projectPath, ctx, fileViolations, progress);
+  const projectViolations = await detectProjectViolations(projectPath, ctx, progress);
 
-  return buildScanResult(fileViolations);
+  return buildScanResult(mergeFileViolations(fileViolations, projectViolations));
 }
 
 export function collectFiles(dir: string, extensions: string[], config: RemediationConfig = {}): string[] {
@@ -135,6 +150,33 @@ export function collectFiles(dir: string, extensions: string[], config: Remediat
 
   traverse(dir);
   return files;
+}
+
+/**
+ * Would `collectFiles(root, ...)` have collected `relPath`? Mirrors its rules
+ * (ignore patterns on every path segment, no dot-dirs / node_modules, extension
+ * match) so watchers can classify change events without walking the tree.
+ */
+export function isScannableFile(
+  root: string,
+  relPath: string,
+  extensions: string[],
+  config: RemediationConfig = {}
+): boolean {
+  const ignorePatterns = config.ignore || [];
+  const segments = relPath.split(/[\\/]/).filter(Boolean);
+  if (segments.length === 0) return false;
+
+  let current = root;
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    current = path.join(current, seg);
+    if (shouldIgnoreFile(current, ignorePatterns)) return false;
+    const isLast = i === segments.length - 1;
+    if (!isLast && (seg.startsWith('.') || seg === 'node_modules')) return false;
+  }
+
+  return extensions.some(ext => segments[segments.length - 1].endsWith(ext));
 }
 
 function runRules(file: FileContent, rules: Rule[], config: RemediationConfig = {}): Violation[] {

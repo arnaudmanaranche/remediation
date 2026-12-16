@@ -34,6 +34,25 @@ file → `FileViolation | null`), `runProjectRules`, `buildScanResult`.
 - The `analyze` pipeline (clustering) is whole-project by construction and is
   not part of this engine.
 
+## `live` command — incremental scan session
+
+- `packages/cli/src/core/live/session.ts` (`LiveSession`): per-file cache
+  (`path → {sha1, FileViolation | null}`) of the **file rules**; the **global
+  rules** are cached as one blob and re-run via `refreshProjectRules()`.
+  `snapshot()` merges both (`mergeFileViolations`), applies the baseline, and is
+  tested to equal a cold `scanProject` after edits/adds/deletes/renames
+  (`session.test.ts`). `scanner.ts#isScannableFile` mirrors `collectFiles`' rules so
+  watcher events are classified without walking the tree.
+- `live/watcher.ts`: debounced recursive `fs.watch` (no dependency; Linux needs Node ≥ 20).
+  An event with no filename = "rescan everything".
+- `live/diff.ts`: violation identity = rule + relative file + message + nth
+  occurrence — shift-tolerant, unlike the baseline key (which includes the line).
+- `live/render.ts`: TTY frame vs plain log lines. `commands/live.ts` serializes work on a
+  promise chain and debounces global rules by 1s. Config reload pre-checks
+  `require()` because `loadConfig` swallows errors and would silently reset ignores.
+- Uses the `scan` rule engine only — the `analyze` pipeline (clustering) is
+  whole-project and not part of live mode.
+
 ## Value tokenization — shared
 
 - `pipeline/valueTokenizer.ts` (`splitValueTokens`) splits a compound CSS value

@@ -1,0 +1,139 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { LiveSession } from './session';
+import { scanProject, collectFiles, createScanContext, isScannableFile, DEFAULT_EXTENSIONS } from '../scanner';
+import { allRules } from '../rules';
+import { calculateHealthScore } from '../score';
+import { ScanResult } from '../types';
+
+const comp = (name: string, color: string) =>
+  `export const ${name} = () => <div style={{ color: '${color}', padding: '13px' }}>x</div>;\n`;
+
+let dir: string;
+const write = (rel: string, content: string) => {
+  const abs = path.join(dir, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content);
+};
+const normalize = (r: ScanResult) => ({
+  summary: r.summary,
+  riskScore: r.riskScore,
+  files: [...r.files].sort((a, b) => a.path.localeCompare(b.path)).map(f => ({
+    ...f,
+    violations: [...f.violations].sort((a, b) => `${a.rule}${a.line}${a.message}`.localeCompare(`${b.rule}${b.line}${b.message}`)),
+  })),
+});
+const expectParity = async (session: LiveSession) => {
+  const cold = await scanProject(dir, allRules);
+  expect(normalize(session.snapshot())).toEqual(normalize(cold));
+};
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'remediation-live-'));
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+describe('LiveSession parity with a cold scan', () => {
+  it('matches after initial start', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    write('src/B.tsx', comp('B', '#00ff00'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+    await expectParity(s);
+  });
+
+  it('matches after edit, add, delete and rename', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    write('src/B.tsx', comp('B', '#00ff00'));
+    write('src/C.tsx', comp('C', '#0000ff'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    write('src/A.tsx', 'export const A = () => <div />;\n'); // edit -> clean
+    write('src/D.tsx', comp('D', '#123456'));                 // add
+    fs.rmSync(path.join(dir, 'src/B.tsx'));                   // delete
+    fs.renameSync(path.join(dir, 'src/C.tsx'), path.join(dir, 'src/C2.tsx')); // rename
+
+    const outcome = s.applyChanges(['src/A.tsx', 'src/D.tsx', 'src/B.tsx', 'src/C.tsx', 'src/C2.tsx']);
+    expect(outcome.filesUpdated).toBe(5);
+    expect(outcome.projectDirty).toBe(true);
+    await s.refreshProjectRules();
+    await expectParity(s);
+  });
+
+  it('ignores unchanged content (same hash) and non-scannable paths', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    write('node_modules/x/index.js', comp('X', '#abcdef'));
+    write('notes.md', '# hi');
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    fs.writeFileSync(path.join(dir, 'src/A.tsx'), comp('A', '#ff0000')); // rewritten, same content
+    const outcome = s.applyChanges(['src/A.tsx', 'node_modules/x/index.js', 'notes.md']);
+    expect(outcome.filesUpdated).toBe(0);
+    expect(outcome.projectDirty).toBe(true); // src/A.tsx is scannable
+    expect(s.applyChanges(['notes.md']).projectDirty).toBe(false);
+    await expectParity(s);
+  });
+
+  it('reloads config on change and keeps the old config when the new one is broken', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+    const before = s.snapshot().summary.total;
+    expect(before).toBeGreaterThan(0);
+
+    write('remediation.config.js', "module.exports = { ignore: ['src'] };\n");
+    const ok = s.applyChanges(['remediation.config.js']);
+    expect(ok.configReloaded).toBe(true);
+    await s.refreshProjectRules();
+    expect(s.snapshot().summary.total).toBe(0);
+    await expectParity(s);
+
+    write('remediation.config.js', 'module.exports = { ignore: [');
+    const bad = s.applyChanges(['remediation.config.js']);
+    expect(bad.configReloaded).toBe(false);
+    expect(bad.configError).toBeTruthy();
+    expect(s.snapshot().summary.total).toBe(0); // previous config still in effect
+  });
+
+  it('health score of the snapshot matches scan', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+    const cold = await scanProject(dir, allRules);
+    expect(calculateHealthScore(s.snapshot())).toEqual(calculateHealthScore(cold));
+  });
+
+  it('rejects a file path', () => {
+    write('A.tsx', comp('A', '#fff'));
+    expect(() => new LiveSession(path.join(dir, 'A.tsx'), allRules)).toThrow(/directory/);
+  });
+});
+
+describe('isScannableFile', () => {
+  it('agrees with collectFiles', () => {
+    write('src/A.tsx', 'a');
+    write('src/deep/B.ts', 'b');
+    write('src/.hidden/C.tsx', 'c');
+    write('node_modules/p/D.js', 'd');
+    write('dist/E.js', 'e');
+    write('src/readme.md', 'f');
+    const { config } = createScanContext(dir, allRules);
+    const collected = new Set(collectFiles(dir, DEFAULT_EXTENSIONS, config));
+
+    const all: string[] = [];
+    const walk = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
+      const p = path.join(d, e.name);
+      e.isDirectory() ? walk(p) : all.push(p);
+    });
+    walk(dir);
+
+    for (const abs of all) {
+      const rel = path.relative(dir, abs);
+      expect(isScannableFile(dir, rel, DEFAULT_EXTENSIONS, config), rel).toBe(collected.has(abs));
+    }
+  });
+});
