@@ -86,7 +86,14 @@ export function startLiveServer(options: LiveServerOptions): Promise<LiveServer>
       return json(res, 405, { error: 'read-only feed' });
     }
 
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    // `new URL` throws on some request targets (e.g. "//a:b"). This runs before the
+    // token check, so an uncaught throw would let anyone who can reach the port kill the process.
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    } catch {
+      return json(res, 400, { error: 'bad request target' });
+    }
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
     const supplied = bearer ?? url.searchParams.get('token') ?? '';
     if (!supplied || !safeEqual(supplied, options.token)) {

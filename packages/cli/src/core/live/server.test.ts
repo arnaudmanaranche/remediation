@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as http from 'http';
+import * as net from 'net';
 import { startLiveServer, LiveServer } from './server';
 import { ReadyEvent, UpdateEvent } from './events';
 
@@ -83,6 +84,25 @@ describe('live server — access control', () => {
       const r = await request('/state', { method, headers: auth });
       expect(r.status, method).toBe(405);
     }
+  });
+});
+
+describe('live server — malformed requests', () => {
+  const raw = (target: string): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const socket = net.connect(server.port, '127.0.0.1', () => {
+        socket.write(`GET ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`);
+      });
+      let data = '';
+      socket.on('data', (c) => (data += c));
+      socket.on('end', () => resolve(data));
+      socket.on('error', reject);
+    });
+
+  it.each(['//a:b', '//:80', 'http://[::1'])('answers 400 (and stays up) for target %s', async (target) => {
+    expect(await raw(target)).toMatch(/^HTTP\/1\.1 400/);
+    // the server survived and still serves valid requests
+    expect((await request('/health', { headers: auth })).status).toBe(200);
   });
 });
 
