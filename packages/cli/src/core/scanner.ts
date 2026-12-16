@@ -156,6 +156,15 @@ export function collectFiles(dir: string, extensions: string[], config: Remediat
   return files;
 }
 
+/** True if `p` exists and is a symlink. A missing path is not (it may be a just-deleted directory). */
+function isSymlink(p: string): boolean {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Would `collectFiles(root, ...)` have collected `relPath`? Mirrors its rules
  * (ignore patterns on every path segment, no dot-dirs / node_modules, extension
@@ -178,6 +187,8 @@ export function isScannableFile(
     if (shouldIgnoreFile(current, ignorePatterns)) return false;
     const isLast = i === segments.length - 1;
     if (!isLast && (seg.startsWith('.') || seg === 'node_modules')) return false;
+    // collectFiles never descends into symlinked directories
+    if (!isLast && isSymlink(current)) return false;
   }
 
   return extensions.some(ext => segments[segments.length - 1].endsWith(ext));
@@ -194,6 +205,8 @@ export function isScannableDirectory(root: string, relPath: string, config: Reme
     current = path.join(current, seg);
     if (shouldIgnoreFile(current, ignorePatterns)) return false;
     if (seg.startsWith('.') || seg === 'node_modules') return false;
+    // collectFiles skips symlinked directory entries, so a cold scan never sees through them
+    if (isSymlink(current)) return false;
   }
   return true;
 }

@@ -86,6 +86,25 @@ describe('LiveSession parity with a cold scan', () => {
     await expectParity(s);
   });
 
+  it('does not follow symlinked directories (cold scans do not)', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    const outside = fs.mkdtempSync(path.join(process.cwd(), '.remediation-outside-'));
+    try {
+      fs.writeFileSync(path.join(outside, 'Out.tsx'), comp('Out', '#123456'));
+      const s = new LiveSession(dir, allRules, { baseline: false });
+      await s.start();
+
+      fs.symlinkSync(outside, path.join(dir, 'src/link'), 'dir');
+      const outcome = s.applyChanges(['src/link', 'src/link/Out.tsx']);
+      expect(outcome.filesUpdated).toBe(0);
+      expect(s.snapshot().files.some(f => f.path.includes('Out.tsx'))).toBe(false);
+      await s.refreshProjectRules();
+      await expectParity(s);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
   it('ignores unchanged content (same hash) and non-scannable paths', async () => {
     write('src/A.tsx', comp('A', '#ff0000'));
     write('node_modules/x/index.js', comp('X', '#abcdef'));
