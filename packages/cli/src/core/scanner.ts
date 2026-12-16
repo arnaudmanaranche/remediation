@@ -194,7 +194,7 @@ function runRules(file: FileContent, rules: Rule[], config: RemediationConfig = 
   return violations;
 }
 
-function calculateFileRiskScore(violations: Violation[]): number {
+export function calculateFileRiskScore(violations: Violation[]): number {
   const errors = violations.filter(v => v.severity === 'error').length;
   const warnings = violations.filter(v => v.severity === 'warning').length;
   const infos = violations.filter(v => v.severity === 'info').length;

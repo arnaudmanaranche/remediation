@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { Violation, ScanResult } from './types';
+import { buildScanResult, calculateFileRiskScore } from './scanner';
 
 const BASELINE_FILENAME = '.remediation-baseline.json';
 const BASELINE_VERSION = 1;
@@ -117,16 +118,12 @@ export function applyBaseline(
 
   const freshSet = new Set(fresh);
   const files = result.files
-    .map((f) => ({ ...f, violations: f.violations.filter((v) => freshSet.has(v)) }))
+    .map((f) => {
+      const violations = f.violations.filter((v) => freshSet.has(v));
+      // Per-file and overall risk must reflect what is left, not the suppressed violations.
+      return { ...f, violations, riskScore: calculateFileRiskScore(violations) };
+    })
     .filter((f) => f.violations.length > 0);
-  const count = (s: Violation['severity']) => fresh.filter((v) => v.severity === s).length;
 
-  return {
-    result: {
-      ...result,
-      files,
-      summary: { total: fresh.length, errors: count('error'), warnings: count('warning'), infos: count('info') },
-    },
-    suppressed,
-  };
+  return { result: buildScanResult(files), suppressed };
 }

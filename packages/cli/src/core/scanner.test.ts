@@ -106,6 +106,12 @@ describe('applyBaseline', () => {
       expect(partial.suppressed).toBe(result.summary.total);
       expect(partial.result.summary.total).toBe(later.summary.total - result.summary.total);
       expect(partial.result.files.map(f => path.basename(f.path))).toEqual(['B.tsx']);
+
+      // risk scores are recomputed from what remains (not left at the pre-baseline values)
+      const onlyB = await scanProject(path.join(dir, 'B.tsx'), allRules);
+      expect(partial.result.riskScore).toBe(onlyB.riskScore);
+      expect(partial.result.files[0].riskScore).toBe(onlyB.files[0].riskScore);
+      expect(partial.result.riskScore).toBeLessThan(later.riskScore);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
