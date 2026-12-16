@@ -25,6 +25,10 @@ consume the feed yet. ESM via plain `tsc` (`module: NodeNext`, `jsx: react-jsx`)
 as a peer dependency; meant for bundlers (Vite/Next), and the built output also loads in
 Node ESM.
 
+**See it by eye:** `pnpm --filter remediation-overlay run build && pnpm --filter overlay-demo run dev`
+(`fixtures/overlay-demo`, a throwaway Vite + React 19 app with deliberately off-token styles).
+v0 takes tokens as a prop and scans computed styles; it is not yet fed by `live --serve`.
+
 - Build: `pnpm --filter './packages/overlay' run build`
 - Test: `pnpm --filter './packages/overlay' run test` (vitest + jsdom)
 - Root `pnpm build` / `pnpm test` run both the CLI and the overlay.
