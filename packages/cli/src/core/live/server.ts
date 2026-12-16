@@ -49,6 +49,12 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ha, hb);
 }
 
+/**
+ * Caveat for clients: an SSE event *named* `error` is dispatched to the same
+ * listeners EventSource uses for connection failures (`onerror`). A server-sent
+ * `error` has `event.data` (a JSON string); a dropped connection does not. The
+ * name is shared with the `--json` feed, so it is documented rather than renamed.
+ */
 function sse(event: LiveEvent): string {
   return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
 }
