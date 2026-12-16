@@ -56,6 +56,8 @@ export function registerLiveCommand(program: Command) {
         }
 
         const port = Number(options.port ?? DEFAULT_SERVE_PORT);
+        // Compare by source, not value: an explicit `--port 7421` equals the default.
+        const portGivenOnCli = command.getOptionValueSource('port') === 'cli';
         if (options.serve) {
           const problem =
             options.once ? '--serve cannot be combined with --once' :
@@ -67,7 +69,7 @@ export function registerLiveCommand(program: Command) {
             process.exitCode = 2;
             return;
           }
-        } else if (options.token !== undefined || options.port !== DEFAULT_SERVE_PORT) {
+        } else if (options.token !== undefined || portGivenOnCli) {
           console.error(pc.red('--port and --token only apply with --serve'));
           process.exitCode = 2;
           return;
