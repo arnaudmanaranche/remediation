@@ -54,7 +54,8 @@ file → `FileViolation | null`), `detectProjectViolations` (global rules),
   swallows errors and would silently reset ignores; the old config stays active on
   failure. The config file is content-fingerprinted so filename-less watcher events
   only trigger a full reload when it really changed. Directory-only events
-  (recursive `fs.watch` on macOS) reconcile the subtree. Watcher failures emit an
+  (recursive `fs.watch` on macOS) reconcile the subtree. Watcher failures — both
+  async (`error` event) and synchronous (`fs.watch` throwing at start) — emit an
   `error` event and exit 1.
 - Uses the `scan` rule engine only — the `analyze` pipeline (clustering) is
   whole-project and not part of live mode.

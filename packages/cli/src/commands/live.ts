@@ -157,17 +157,26 @@ export function registerLiveCommand(program: Command) {
         };
 
         let stopWatching: () => void = () => {};
-        const watcher = watchDirectory(watchPath, (rels) => enqueue(() => {
-          const outcome = session.applyChanges(rels);
-          const warning = outcome.configError ? `remediation.config.js not reloaded: ${outcome.configError}` : undefined;
-          if (outcome.filesUpdated > 0 || warning) publish(warning);
-          if (outcome.projectDirty) scheduleProjectRules();
-        }), undefined, (error) => {
-          // The watch itself failed (tree removed, watch limit hit): nothing more will arrive.
-          reportError(`file watcher failed: ${error.message}`);
+        let watcher: ReturnType<typeof watchDirectory>;
+        try {
+          watcher = watchDirectory(watchPath, (rels) => enqueue(() => {
+            const outcome = session.applyChanges(rels);
+            const warning = outcome.configError ? `remediation.config.js not reloaded: ${outcome.configError}` : undefined;
+            if (outcome.filesUpdated > 0 || warning) publish(warning);
+            if (outcome.projectDirty) scheduleProjectRules();
+          }), undefined, (error) => {
+            // The watch itself failed (tree removed, watch limit hit): nothing more will arrive.
+            reportError(`file watcher failed: ${error.message}`);
+            process.exitCode = 1;
+            stopWatching();
+          });
+        } catch (error) {
+          // fs.watch throws synchronously when it can't start (no recursive support on
+          // old Linux Node, EMFILE/ENOSPC, EACCES) — it never reaches the 'error' event.
+          reportError(`could not start file watcher: ${error instanceof Error ? error.message : String(error)}`);
           process.exitCode = 1;
-          stopWatching();
-        });
+          return;
+        }
 
         await new Promise<void>((resolve) => {
           stopWatching = () => {
