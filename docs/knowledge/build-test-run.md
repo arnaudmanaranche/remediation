@@ -28,6 +28,11 @@ Node ESM.
 **See it by eye:** `pnpm --filter remediation-overlay run build && pnpm --filter overlay-demo run dev`
 (`fixtures/overlay-demo`, a throwaway Vite + React 19 app with deliberately off-token styles).
 v0 takes tokens as a prop and scans computed styles; it is not yet fed by `live --serve`.
+The UI follows Apple's HIG (macOS panel): system font 13px, light/dark via `appearance`
+(`auto` follows `prefers-color-scheme`), opaque under Increase Contrast / Reduce Transparency,
+no motion under Reduce Motion, >=24px controls, keyboard + `aria` support. Styles live in
+`packages/overlay/src/styles.ts` (scoped under `.rem-root`; the reset uses `:where()` so classes win).
+Demo: `?appearance=dark|light`.
 
 - Build: `pnpm --filter './packages/overlay' run build`
 - Test: `pnpm --filter './packages/overlay' run test` (vitest + jsdom)

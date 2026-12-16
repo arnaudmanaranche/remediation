@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { isProduction } from './env.js';
-import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift } from './scan.js';
-import { createUaDefaults } from './ua-defaults.js';
+import { Glyph } from './glyphs.js';
+import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift, type Issue } from './scan.js';
+import { OVERLAY_CSS } from './styles.js';
 import { tokensFromConfig, type TokenSet } from './tokens.js';
+import { createUaDefaults } from './ua-defaults.js';
 
 export interface RemediationProps {
   /**
@@ -12,17 +14,23 @@ export interface RemediationProps {
   tokens: TokenSet | Record<string, string>;
   /** Start with the panel open. */
   defaultOpen?: boolean;
+  /**
+   * Light/dark appearance. `auto` follows the system (`prefers-color-scheme`); pick `light` or
+   * `dark` when your app has its own theme switch.
+   */
+  appearance?: 'auto' | 'light' | 'dark';
 }
 
 const RESCAN_MS = 250;
-const Z = 2147483647;
-const ACCENT = '#e11d48';
+const COPY_FEEDBACK_MS = 1600;
+
+type CopyState = { index: number; status: 'done' | 'failed' } | null;
 
 function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
   return typeof (t as TokenSet).colors === 'object' && typeof (t as TokenSet).spacing === 'object';
 }
 
-const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' };
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Dev-only drift overlay: outlines elements whose rendered style isn't a design token
@@ -33,18 +41,20 @@ export function Remediation(props: RemediationProps): ReactElement | null {
   return <Overlay {...props} />;
 }
 
-function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps): ReactElement {
+function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' }: RemediationProps): ReactElement {
   const tokens = useMemo(() => (isTokenSet(tokenInput) ? tokenInput : tokensFromConfig(tokenInput)), [tokenInput]);
   const [drifts, setDrifts] = useState<Drift[]>([]);
   const [open, setOpen] = useState(defaultOpen);
   const [showPins, setShowPins] = useState(true);
-  const [hovered, setHovered] = useState<Element | null>(null);
-  const [copied, setCopied] = useState<{ index: number; ok: boolean } | null>(null);
+  const [active, setActive] = useState<Element | null>(null);
+  const [copy, setCopy] = useState<CopyState>(null);
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
-
+  const pillRef = useRef<HTMLButtonElement>(null);
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
+  const panelId = useId();
+
   useEffect(() => () => defaultsRef.current?.dispose(), []);
 
   const rescan = useCallback(() => {
@@ -102,127 +112,181 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
     };
   }, [rescan]);
 
-  const copy = (drift: Drift, index: number) => {
-    const show = (ok: boolean) => {
-      setCopied({ index, ok });
-      setTimeout(() => setCopied((c) => (c?.index === index ? null : c)), 1500);
-    };
-    // No clipboard (insecure context) or a denied write: say so instead of doing nothing.
-    const write = navigator.clipboard?.writeText(fixPrompt(drift));
-    if (!write) show(false);
-    else write.then(() => show(true), () => show(false));
+  const copyPrompt = async (drift: Drift, index: number) => {
+    let status: 'done' | 'failed' = 'done';
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable (needs a secure context)');
+      await navigator.clipboard.writeText(fixPrompt(drift));
+    } catch {
+      status = 'failed';
+    }
+    setCopy({ index, status });
+    setTimeout(() => setCopy((c) => (c?.index === index ? null : c)), COPY_FEEDBACK_MS);
+  };
+
+  const select = (drift: Drift) => {
+    setOpen(true);
+    setActive(drift.element);
+    // The row may not be mounted yet if the panel was closed; wait a frame.
+    requestAnimationFrame(() => {
+      const index = drifts.indexOf(drift);
+      rootRef.current?.querySelector(`[data-row="${index}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && open) {
+      event.stopPropagation();
+      setOpen(false);
+      pillRef.current?.focus();
+    }
   };
 
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
+  const status = total === 0 ? 'clean' : 'drift';
 
   return (
-    <div ref={rootRef} {...{ [OVERLAY_ATTR]: '' }} style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: Z, ...mono }}>
-      {showPins &&
-        drifts.map((drift, i) => {
-          if (!drift.element.isConnected) return null;
-          const r = drift.element.getBoundingClientRect();
-          if (r.width === 0 && r.height === 0) return null;
-          const active = hovered === drift.element;
-          return (
-            <div
-              key={i}
-              style={{
-                position: 'fixed', left: r.left, top: r.top, width: r.width, height: r.height,
-                outline: `${active ? 3 : 2}px ${active ? 'solid' : 'dashed'} ${ACCENT}`, outlineOffset: 1,
-                background: active ? 'rgba(225,29,72,0.12)' : 'transparent', pointerEvents: 'none',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => { setOpen(true); setHovered(drift.element); }}
-                title={drift.issues.map((x) => `${x.property}: ${x.value}`).join('\n')}
-                style={{
-                  position: 'absolute', top: -9, left: -9, minWidth: 18, height: 18, borderRadius: 9, padding: '0 5px',
-                  background: ACCENT, color: '#fff', border: 0, fontSize: 11, lineHeight: '18px', cursor: 'pointer',
-                  pointerEvents: 'auto', ...mono,
-                }}
+    <>
+      <div
+        ref={rootRef}
+        className="rem-root"
+        data-appearance={appearance}
+        {...{ [OVERLAY_ATTR]: '' }}
+        onKeyDown={onKeyDown}
+      >
+        {showPins &&
+          drifts.map((drift, i) => {
+            if (!drift.element.isConnected) return null;
+            const r = drift.element.getBoundingClientRect();
+            if (r.width === 0 && r.height === 0) return null;
+            return (
+              <div
+                key={i}
+                className="rem-pin"
+                data-active={active === drift.element}
+                style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
               >
-                {i + 1}
-              </button>
-            </div>
-          );
-        })}
+                <button
+                  type="button"
+                  className="rem-badge"
+                  aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
+                  onClick={() => select(drift)}
+                >
+                  {i + 1}
+                </button>
+              </div>
+            );
+          })}
 
-      <div style={{ position: 'fixed', right: 16, bottom: 16, pointerEvents: 'auto', maxWidth: 'min(460px, calc(100vw - 32px))' }}>
-        {open && (
-          <div
-            style={{
-              marginBottom: 8, maxHeight: '60vh', overflow: 'auto', background: '#0f172a', color: '#e2e8f0',
-              borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,.35)', fontSize: 12, lineHeight: 1.5,
-            }}
+        <div className="rem-dock">
+          {open && (
+            <section id={panelId} className="rem-panel" aria-label="Design-token drift">
+              <header className="rem-head">
+                <div className="rem-title">
+                  <h2>Design-token drift</h2>
+                  <p>
+                    {total === 0
+                      ? 'Nothing off-token on this screen'
+                      : `${plural(total, 'issue', 'issues')} in ${plural(drifts.length, 'element', 'elements')}`}
+                  </p>
+                </div>
+                <label className="rem-switch">
+                  Outlines
+                  <input type="checkbox" role="switch" checked={showPins} onChange={(e) => setShowPins(e.target.checked)} />
+                </label>
+                <button type="button" className="rem-iconbtn" aria-label="Close" onClick={() => { setOpen(false); pillRef.current?.focus(); }}>
+                  <Glyph name="xmark" size={14} />
+                </button>
+              </header>
+
+              {drifts.length === 0 ? (
+                <div className="rem-empty">
+                  <Glyph name="check" size={28} />
+                  <b>No drift</b>
+                  <p>Everything on screen uses a design token.</p>
+                </div>
+              ) : (
+                <ol className="rem-list">
+                  {drifts.map((drift, i) => (
+                    <li
+                      key={i}
+                      className="rem-row"
+                      data-row={i}
+                      data-active={active === drift.element}
+                      onMouseEnter={() => setActive(drift.element)}
+                      onMouseLeave={() => setActive(null)}
+                      onFocus={() => setActive(drift.element)}
+                      onBlur={() => setActive(null)}
+                    >
+                      <div className="rem-row-head">
+                        <span className="rem-num" aria-hidden="true">{i + 1}</span>
+                        <div className="rem-name">
+                          {drift.component && <b>{drift.component} </b>}
+                          <span>{drift.label}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="rem-copy"
+                          data-state={copy?.index === i ? copy.status : undefined}
+                          onClick={() => void copyPrompt(drift, i)}
+                        >
+                          <Glyph name={copy?.index === i && copy.status === 'done' ? 'tick' : 'copy'} size={13} />
+                          {copy?.index === i ? (copy.status === 'done' ? 'Copied' : 'Couldn’t copy') : 'Copy fix prompt'}
+                        </button>
+                      </div>
+                      <ul className="rem-issues">
+                        {drift.issues.map((issue, j) => (
+                          <IssueRow key={j} issue={issue} />
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+
+          <button
+            ref={pillRef}
+            type="button"
+            className="rem-pill"
+            data-status={status}
+            aria-expanded={open}
+            aria-controls={open ? panelId : undefined}
+            onClick={() => setOpen((o) => !o)}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid #1e293b', position: 'sticky', top: 0, background: '#0f172a' }}>
-              <strong style={{ flex: 1 }}>Design-token drift</strong>
-              <label style={{ display: 'flex', gap: 4, alignItems: 'center', cursor: 'pointer' }}>
-                <input type="checkbox" checked={showPins} onChange={(e) => setShowPins(e.target.checked)} /> outlines
-              </label>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close" style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
-            </div>
-
-            {drifts.length === 0 ? (
-              <p style={{ padding: 12, margin: 0, color: '#86efac' }}>✓ Everything on screen uses a design token.</p>
-            ) : (
-              <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {drifts.map((drift, i) => (
-                  <li
-                    key={i}
-                    onMouseEnter={() => setHovered(drift.element)}
-                    onMouseLeave={() => setHovered(null)}
-                    style={{ padding: '8px 12px', borderBottom: '1px solid #1e293b', background: hovered === drift.element ? '#1e293b' : 'transparent' }}
-                  >
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-                      <span style={{ color: ACCENT, fontWeight: 700 }}>{i + 1}</span>
-                      <span style={{ flex: 1 }}>
-                        {drift.component && <strong>{drift.component} </strong>}
-                        <span style={{ color: '#94a3b8' }}>{drift.label}</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => copy(drift, i)}
-                        style={{ background: '#1e293b', color: 'inherit', border: 0, borderRadius: 4, padding: '2px 6px', cursor: 'pointer', fontSize: 11 }}
-                      >
-                        {copied?.index === i ? (copied.ok ? 'copied ✓' : 'copy failed') : 'copy fix prompt'}
-                      </button>
-                    </div>
-                    <ul style={{ listStyle: 'none', margin: '4px 0 0 18px', padding: 0 }}>
-                      {drift.issues.map((issue, j) => (
-                        <li key={j}>
-                          <span style={{ color: '#94a3b8' }}>{issue.property}</span>{' '}
-                          <span style={{ color: '#fca5a5' }}>{issue.value}</span>
-                          {issue.nearest && (
-                            <>
-                              {' → '}
-                              <span style={{ color: '#86efac' }}>{issue.nearest.name}</span>{' '}
-                              <span style={{ color: '#94a3b8' }}>({issue.nearest.value})</span>
-                              {issue.nearMiss && <span style={{ color: '#fcd34d' }}> near miss</span>}
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          style={{
-            display: 'block', marginLeft: 'auto', background: total === 0 ? '#166534' : ACCENT, color: '#fff', border: 0,
-            borderRadius: 999, padding: '8px 14px', fontSize: 12, cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,.3)', ...mono,
-          }}
-        >
-          ◎ {total === 0 ? 'no drift' : `${total} drift${total === 1 ? '' : 's'} in ${drifts.length} element${drifts.length === 1 ? '' : 's'}`}
-        </button>
+            <Glyph name={status === 'clean' ? 'check' : 'warning'} size={15} />
+            <span aria-live="polite">{total === 0 ? 'No drift' : plural(total, 'drift', 'drifts')}</span>
+          </button>
+        </div>
       </div>
-    </div>
+      <style>{OVERLAY_CSS}</style>
+    </>
+  );
+}
+
+function isColor(value: string): boolean {
+  return /^#|^rgb/i.test(value);
+}
+
+function IssueRow({ issue }: { issue: Issue }): ReactElement {
+  return (
+    <li className="rem-issue">
+      <span className="rem-prop">{issue.property}</span>
+      <span className="rem-vals">
+        {isColor(issue.value) && <i className="rem-swatch" style={{ background: issue.value }} />}
+        <span className="rem-mono rem-from">{issue.value}</span>
+        {issue.nearest && (
+          <>
+            <span className="rem-arrow"><Glyph name="arrow" size={12} /></span>
+            {isColor(issue.nearest.value) && <i className="rem-swatch" style={{ background: issue.nearest.value }} />}
+            <span className="rem-mono rem-to">
+              {issue.nearest.name} <small>{issue.nearest.value}</small>
+            </span>
+            {issue.nearMiss && <span className="rem-chip">Near miss</span>}
+          </>
+        )}
+      </span>
+    </li>
   );
 }
