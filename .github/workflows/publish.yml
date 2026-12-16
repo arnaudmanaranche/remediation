@@ -35,6 +35,13 @@ jobs:
 
       - name: Publish remediation-overlay
         if: startsWith(github.event.release.tag_name, 'remediation-overlay-v')
-        run: pnpm publish --filter remediation-overlay --no-git-checks
+        # release-please ignores `private`, so an early `feat(overlay)` would still tag a
+        # release; `pnpm publish` would then fail on a private package. Skip it loudly instead.
+        run: |
+          if [ "$(node -p "require('./packages/overlay/package.json').private === true")" = "true" ]; then
+            echo "::warning::remediation-overlay is private: not publishing ${{ github.event.release.tag_name }}"
+          else
+            pnpm publish --filter remediation-overlay --no-git-checks
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
