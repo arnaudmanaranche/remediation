@@ -66,7 +66,7 @@ Shorthand for `scan --rule colors/,spacing/,typography/,radius/,shadows/`. Runs 
 remediation live [path]
 ```
 
-Watches a directory and redraws the health score, a "since start" delta, the violations added/resolved by your last save, and the top offending files as you edit. Uses the same rules and score as `scan`, so the numbers match a cold `scan`. Needs a directory (not a single file). Non-TTY output (pipes, CI logs) falls back to plain log text: a short block (one score line, then one line per added/resolved violation) printed only when violations, the score, or a warning change — saves that leave violations untouched print nothing.
+Watches a directory and redraws the health score, a "since start" delta, the violations added/resolved by your last save, and the top offending files as you edit. Uses the same rules and score formula as `scan`; the numbers match a cold `scan` once the global rules have refreshed (about a second after the last save — file-rule results are shown first, so the score can briefly lag). Needs a directory (not a single file). Non-TTY output (pipes, CI logs) falls back to plain log text: a short block (one score line, then one line per added/resolved violation) printed only when violations, the score, or a warning change — saves that leave violations untouched print nothing.
 
 | Flag | Description |
 |------|-------------|
