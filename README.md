@@ -76,6 +76,8 @@ Watches a directory and redraws the health score, a "since start" delta, the vio
 | `--no-project-rules` | Skip the global `drift`/`token-bypass` rules (faster, but scores differ from `scan`) |
 | `--ignore-baseline` | Ignore baseline file even if it exists |
 
+Violation `id`s are a JSON tuple of rule, relative file, message and the occurrence number of that message in the file. They survive line shifts, but if an earlier *identical* violation (same rule and message in the same file) is added or removed, later duplicates renumber — treat ids as stable only while duplicate ordering is unchanged.
+
 File rules re-run per saved file; the global rules (`drift`, `token-bypass`) re-run about a second after the last change. Editing `remediation.config.js` reloads everything; if the new config fails to load, the previous one stays in effect and a warning is shown. Stop with Ctrl+C.
 
 ### Analyze — Design system analysis + codemod
