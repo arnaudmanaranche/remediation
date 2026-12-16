@@ -134,6 +134,33 @@ describe('LiveSession parity with a cold scan', () => {
     expect(s.snapshot().files.filter(f => f.path.endsWith('A.tsx'))).toHaveLength(0);
   });
 
+  it('an unknown-file event with an unchanged config reconciles without a full rescan', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    write('src/B.tsx', comp('B', '#00ff00'));
+    write('src/C.tsx', comp('C', '#0000ff'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    write('src/B.tsx', 'export const B = () => <div />;\n');
+    const outcome = s.applyChanges(['']);
+
+    expect(outcome.configReloaded).toBe(false);
+    expect(outcome.filesUpdated).toBe(1); // only B — a cache clear would have recomputed all three
+    expect(outcome.projectDirty).toBe(true);
+    await s.refreshProjectRules();
+    await expectParity(s);
+  });
+
+  it('touching the config without changing it does not reload', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    write('remediation.config.js', "module.exports = { ignore: [] };\n");
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    write('remediation.config.js', "module.exports = { ignore: [] };\n"); // same content
+    expect(s.applyChanges(['remediation.config.js']).configReloaded).toBe(false);
+  });
+
   it('executes the config module once per reload', async () => {
     write('src/A.tsx', comp('A', '#ff0000'));
     const g = globalThis as unknown as { __cfgLoads?: number };

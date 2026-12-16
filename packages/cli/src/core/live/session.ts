@@ -56,6 +56,7 @@ export class LiveSession {
   private readonly extensions: string[];
   private readonly runProjectRules: boolean;
   private readonly useBaseline: boolean;
+  private configFingerprint: string;
 
   constructor(
     readonly root: string,
@@ -69,6 +70,7 @@ export class LiveSession {
     this.runProjectRules = options.projectRules ?? true;
     this.useBaseline = options.baseline ?? true;
     this.ctx = createScanContext(root, rules);
+    this.configFingerprint = this.readConfigFingerprint();
   }
 
   get filesWatched(): number {
@@ -100,19 +102,28 @@ export class LiveSession {
   applyChanges(relPaths: string[]): ChangeOutcome {
     const outcome: ChangeOutcome = { filesUpdated: 0, configReloaded: false, projectDirty: false };
 
-    if (relPaths.some(p => p === '' || (path.basename(p) === CONFIG_FILE && path.dirname(p) === '.'))) {
-      const reload = this.reloadConfig();
-      outcome.configReloaded = reload.reloaded;
-      outcome.configError = reload.error;
-      if (reload.reloaded) {
-        this.cache.clear();
-        outcome.filesUpdated = this.sync();
-        outcome.projectDirty = true;
-        return outcome;
+    const unknownEvent = relPaths.includes('');
+    const touchesConfig = relPaths.some(p => path.basename(p) === CONFIG_FILE && path.dirname(p) === '.');
+
+    if (touchesConfig || unknownEvent) {
+      // Only pay for a reload + full rescan when the config really changed. A
+      // filename-less event (or a touch) with the same content just reconciles.
+      const fingerprint = this.readConfigFingerprint();
+      if (fingerprint !== this.configFingerprint) {
+        this.configFingerprint = fingerprint;
+        const reload = this.reloadConfig();
+        outcome.configReloaded = reload.reloaded;
+        outcome.configError = reload.error;
+        if (reload.reloaded) {
+          this.cache.clear();
+          outcome.filesUpdated = this.sync();
+          outcome.projectDirty = true;
+          return outcome;
+        }
       }
-      // Config is temporarily invalid: keep the old one, but an "unknown file"
-      // event still means something changed, so reconcile with it.
-      if (relPaths.includes('')) {
+      // Config unchanged, or temporarily invalid (old one kept): an "unknown
+      // file" event still means something changed, so reconcile with it.
+      if (unknownEvent) {
         outcome.filesUpdated += this.sync();
         outcome.projectDirty = true;
       }
@@ -158,6 +169,15 @@ export class LiveSession {
 
     this.cache.set(file, { hash, result: scanFile({ path: file, content }, this.ctx) });
     return true;
+  }
+
+  /** Content hash of the config file ('absent' when there is none). */
+  private readConfigFingerprint(): string {
+    try {
+      return crypto.createHash('sha1').update(fs.readFileSync(path.join(this.root, CONFIG_FILE))).digest('hex');
+    } catch {
+      return 'absent';
+    }
   }
 
   private reloadConfig(): { reloaded: boolean; error?: string } {
