@@ -15,7 +15,8 @@ describe('live events', () => {
   it('ready carries relative file paths, ids, score and file count', () => {
     const keys = keyViolations(result, '/p');
     const e = buildReadyEvent('/p', result, keys, 7, at);
-    expect(e).toMatchObject({ type: 'ready', at: at.toISOString(), files: 7, summary: result.summary });
+    // one warning: raw 2 -> round(ln(3) * 15) = 16 risk -> health 84
+    expect(e).toMatchObject({ type: 'ready', at: at.toISOString(), score: 84, files: 7, summary: result.summary });
     expect(e.violations).toHaveLength(1);
     expect(e.violations[0]).toMatchObject({ file: 'src/A.tsx', line: 3, column: 2, suggestion: 'use a token' });
     expect(typeof e.violations[0].id).toBe('string');
