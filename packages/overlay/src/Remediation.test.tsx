@@ -29,8 +29,15 @@ describe('<Remediation />', () => {
     expect(container.querySelector('[data-remediation-overlay]')).not.toBeNull();
   });
 
-  it('renders nothing in a production build', async () => {
+  it('renders nothing when NODE_ENV is production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
+    const container = await render();
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('renders nothing when only import.meta.env.PROD is set (Vite app builds)', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('PROD', true);
     const container = await render();
     expect(container.innerHTML).toBe('');
   });
