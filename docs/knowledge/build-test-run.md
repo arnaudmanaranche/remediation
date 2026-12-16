@@ -16,6 +16,16 @@ node packages/cli/dist/index.js scan <path> --verbose
 node packages/cli/dist/index.js analyze <path> --codemod [--no-dry-run]
 ```
 
+## Overlay (`packages/overlay`)
+
+Dev-only React overlay (`remediation-overlay`) that shows design-token drift in the
+running app, fed by `remediation live --serve`. ESM via plain `tsc` (`jsx: react-jsx`),
+React ≥18 as a peer dependency; consumed by bundlers (Vite/Next), not Node.
+
+- Build: `pnpm --filter './packages/overlay' run build`
+- Test: `pnpm --filter './packages/overlay' run test` (vitest + jsdom)
+- Root `pnpm build` / `pnpm test` run both the CLI and the overlay.
+
 ## Fixtures
 
 `fixtures/bad-ds/` is a deliberately messy component set for reproducing

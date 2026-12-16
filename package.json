@@ -3,8 +3,8 @@
   "private": true,
   "packageManager": "pnpm@11.1.2",
   "scripts": {
-    "build": "pnpm --filter './packages/cli' run build",
-    "test": "pnpm --filter './packages/cli' run test",
+    "build": "pnpm --filter './packages/cli' --filter './packages/overlay' run build",
+    "test": "pnpm --filter './packages/cli' --filter './packages/overlay' run test",
     "knip": "knip"
   },
   "pnpm": {

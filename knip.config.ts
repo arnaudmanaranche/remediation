@@ -10,6 +10,11 @@ const config: KnipConfig = {
         'src/**/*.test.tsx',
       ],
     },
+    'packages/overlay': {
+      entry: ['src/index.ts'],
+      project: ['src/**/*.ts', 'src/**/*.tsx'],
+      ignore: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    },
   },
   ignore: [
     // Intentionally "bad" code used as test fixture — not part of the CLI

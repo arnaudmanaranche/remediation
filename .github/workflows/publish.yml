@@ -24,7 +24,17 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      - name: Publish
+      # One workflow, several packages: release-please tags are `<package>-v<version>`.
+      # `remediation-overlay-v1.0.0` does not start with `remediation-v`, so the two
+      # conditions are mutually exclusive. A manual dispatch publishes the CLI (as before).
+      - name: Publish remediation (CLI)
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'remediation-v')
         run: pnpm publish --filter remediation --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish remediation-overlay
+        if: startsWith(github.event.release.tag_name, 'remediation-overlay-v')
+        run: pnpm publish --filter remediation-overlay --no-git-checks
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
