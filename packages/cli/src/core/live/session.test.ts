@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { LiveSession } from './session';
+import { keyViolations, summariesEqual } from './diff';
 import { scanProject, collectFiles, createScanContext, isScannableFile, DEFAULT_EXTENSIONS } from '../scanner';
 import { allRules } from '../rules';
 import { calculateHealthScore } from '../score';
@@ -98,6 +99,22 @@ describe('LiveSession parity with a cold scan', () => {
     expect(bad.configReloaded).toBe(false);
     expect(bad.configError).toBeTruthy();
     expect(s.snapshot().summary.total).toBe(0); // previous config still in effect
+  });
+
+  it('a severity-only config change keeps violation ids but changes the summary', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+    const before = s.snapshot();
+
+    write('remediation.config.js', "module.exports = { rules: { 'colors/hardcoded': 'error' } };\n");
+    expect(s.applyChanges(['remediation.config.js']).configReloaded).toBe(true);
+    await s.refreshProjectRules();
+    const after = s.snapshot();
+
+    expect([...keyViolations(after, dir).keys()]).toEqual([...keyViolations(before, dir).keys()]);
+    expect(summariesEqual(before.summary, after.summary)).toBe(false);
+    expect(after.summary.errors).toBeGreaterThan(before.summary.errors);
   });
 
   it('health score of the snapshot matches scan', async () => {

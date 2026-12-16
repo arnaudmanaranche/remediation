@@ -5,7 +5,7 @@ import pc from 'picocolors';
 import { allRules } from '../core/index';
 import { LiveSession } from '../core/live/session';
 import { watchDirectory } from '../core/live/watcher';
-import { keyViolations, diffViolations, KeyedViolation } from '../core/live/diff';
+import { keyViolations, diffViolations, summariesEqual, KeyedViolation } from '../core/live/diff';
 import { renderFrame, renderLogLines, LiveFrameState } from '../core/live/render';
 import { calculateHealthScore } from '../core/score';
 import { withTelemetry } from '../telemetry/instrument';
@@ -65,6 +65,7 @@ export function registerLiveCommand(program: Command) {
 
         let result = session.snapshot();
         let keys = keyViolations(result, watchPath);
+        let lastSummary = result.summary;
         const initialScore = calculateHealthScore(result).current;
         let updates = 0;
         let projectRuns = 1;
@@ -97,8 +98,12 @@ export function registerLiveCommand(program: Command) {
           const next = keyViolations(result, watchPath);
           const { added, resolved } = diffViolations(keys, next);
           keys = next;
+          // A config reload can change severities (hence the score) while every
+          // violation id stays the same, so identity changes alone aren't enough.
+          const summaryChanged = !summariesEqual(lastSummary, result.summary);
+          lastSummary = result.summary;
           updates++;
-          if (added.length > 0 || resolved.length > 0 || warning) emit(added, resolved, warning);
+          if (added.length > 0 || resolved.length > 0 || summaryChanged || warning) emit(added, resolved, warning);
         };
 
         // Initial frame: everything currently present counts as "added" for NDJSON consumers.

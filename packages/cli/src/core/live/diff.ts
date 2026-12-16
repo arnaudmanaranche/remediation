@@ -31,6 +31,10 @@ export function keyViolations(result: ScanResult, root: string): Map<string, Vio
   return keyed;
 }
 
+export function summariesEqual(a: ScanResult['summary'], b: ScanResult['summary']): boolean {
+  return a.total === b.total && a.errors === b.errors && a.warnings === b.warnings && a.infos === b.infos;
+}
+
 export function diffViolations(
   prev: Map<string, Violation>,
   next: Map<string, Violation>
