@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/arnaudmanaranche/remediation/compare/remediation-v1.1.0...remediation-v1.2.0) (2026-12-16)
+
+
+### Features
+
+* **cli:** add live command to watch design-token drift in real time ([#21](https://github.com/arnaudmanaranche/remediation/issues/21)) ([4ab0973](https://github.com/arnaudmanaranche/remediation/commit/4ab0973cb765a6af4b8e2eaa6bca2c794acfd1c4))
+
 ## [1.1.0](https://github.com/arnaudmanaranche/remediation/compare/remediation-v1.0.0...remediation-v1.1.0) (2026-09-22)
 
 
