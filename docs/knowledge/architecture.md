@@ -49,8 +49,13 @@ file → `FileViolation | null`), `detectProjectViolations` (global rules),
 - `live/diff.ts`: violation identity = rule + relative file + message + nth
   occurrence — shift-tolerant, unlike the baseline key (which includes the line).
 - `live/render.ts`: TTY frame vs plain log lines. `commands/live.ts` serializes work on a
-  promise chain and debounces global rules by 1s. Config reload pre-checks
-  `require()` because `loadConfig` swallows errors and would silently reset ignores.
+  promise chain and debounces global rules by 1s. Config reload uses
+  `loadConfigStrict` (throws, executes the module once) because `loadConfig`
+  swallows errors and would silently reset ignores; the old config stays active on
+  failure. The config file is content-fingerprinted so filename-less watcher events
+  only trigger a full reload when it really changed. Directory-only events
+  (recursive `fs.watch` on macOS) reconcile the subtree. Watcher failures emit an
+  `error` event and exit 1.
 - Uses the `scan` rule engine only — the `analyze` pipeline (clustering) is
   whole-project and not part of live mode.
 
