@@ -21,7 +21,8 @@
 `packages/cli/src/core/scanner.ts` exposes the pieces `scanProject` is composed
 from, so incremental consumers (planned `live` watch mode) can reuse them:
 `createScanContext` (config + rules split), `collectFiles`, `scanFile` (one
-file → `FileViolation | null`), `runProjectRules`, `buildScanResult`.
+file → `FileViolation | null`), `detectProjectViolations` (global rules),
+`mergeFileViolations`, `buildScanResult`.
 
 - **File rules** (`detect`) are pure per file → cacheable per file.
 - **Global rules** (`detectProject`: `drift`, `token-bypass`) walk the whole
