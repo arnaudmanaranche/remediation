@@ -50,3 +50,21 @@ Fix direction: carry the cssProperty through `ExtractedValue` →
 `NormalizedValue` → `Cluster` → `TokenProposal` so the compiler can separate
 sizes from weights properly, then make only genuinely ambiguous values (no
 unit) default to weights.
+
+### Global rules are not incremental or ignore-aware in `live`
+
+`drift` and `token-bypass` (`detectProject`) walk the whole tree on every run
+(`packages/cli/src/core/rules/drift/rule.ts`, `.../token-bypass/rule.ts`), so
+`live` re-runs them in full ~1s after the last save — slow on large repos.
+They also use hardcoded directory skips instead of `config.ignore`, and `drift`
+reports every violation at `line: 1`. Fix direction: give them a per-file
+`detect` plus a cached project index, and route file discovery through
+`collectFiles`.
+
+### Ignore patterns substring-match the absolute path
+
+`shouldIgnoreFile` (`packages/cli/src/core/config.ts`) does `filePath.includes(pattern)`
+on the full path, so a default pattern like `tmp` or `build` ignores *every* file
+when the project lives under e.g. `/private/tmp/...` or `~/build/...` — `scan` and
+`live` silently find 0 files. Workaround: pass a relative path. Fix direction:
+match patterns against the path relative to the scan root.

@@ -16,6 +16,50 @@
 - The rules in `packages/cli/src/core/rules/` consume the same extractor via
   `ast/ruleHelpers.ts`.
 
+## `scan` engine — building blocks
+
+`packages/cli/src/core/scanner.ts` exposes the pieces `scanProject` is composed
+from, so incremental consumers (planned `live` watch mode) can reuse them:
+`createScanContext` (config + rules split), `collectFiles`, `scanFile` (one
+file → `FileViolation | null`), `detectProjectViolations` (global rules),
+`mergeFileViolations`, `buildScanResult`.
+
+- **File rules** (`detect`) are pure per file → cacheable per file.
+- **Global rules** (`detectProject`: `drift`, `token-bypass`) walk the whole
+  tree themselves, so one edit can change violations in other files (`drift`
+  is cross-file; `token-bypass` depends on the token map/config). They cannot be
+  cached per file. They also don't honor `config.ignore` (only `collectFiles` does).
+- Health score + label: `core/score.ts` (shared, not in `commands/run.ts`).
+  Baseline filtering: `applyBaseline` in `core/baseline.ts`. Baseline keys
+  include the line number, so they are not shift-tolerant.
+- The `analyze` pipeline (clustering) is whole-project by construction and is
+  not part of this engine.
+
+## `live` command — incremental scan session
+
+- `packages/cli/src/core/live/session.ts` (`LiveSession`): per-file cache
+  (`path → {sha1, FileViolation | null}`) of the **file rules**; the **global
+  rules** are cached as one blob and re-run via `refreshProjectRules()`.
+  `snapshot()` merges both (`mergeFileViolations`), applies the baseline, and is
+  tested to equal a cold `scanProject` after edits/adds/deletes/renames
+  (`session.test.ts`). `scanner.ts#isScannableFile` mirrors `collectFiles`' rules so
+  watcher events are classified without walking the tree.
+- `live/watcher.ts`: debounced recursive `fs.watch` (no dependency; Linux needs Node ≥ 20).
+  An event with no filename = "rescan everything".
+- `live/diff.ts`: violation identity = rule + relative file + message + nth
+  occurrence — shift-tolerant, unlike the baseline key (which includes the line).
+- `live/render.ts`: TTY frame vs plain log lines. `commands/live.ts` serializes work on a
+  promise chain and debounces global rules by 1s. Config reload uses
+  `loadConfigStrict` (throws, executes the module once) because `loadConfig`
+  swallows errors and would silently reset ignores; the old config stays active on
+  failure. The config file is content-fingerprinted so filename-less watcher events
+  only trigger a full reload when it really changed. Directory-only events
+  (recursive `fs.watch` on macOS) reconcile the subtree. Watcher failures — both
+  async (`error` event) and synchronous (`fs.watch` throwing at start) — emit an
+  `error` event and exit 1.
+- Uses the `scan` rule engine only — the `analyze` pipeline (clustering) is
+  whole-project and not part of live mode.
+
 ## Value tokenization — shared
 
 - `pipeline/valueTokenizer.ts` (`splitValueTokens`) splits a compound CSS value

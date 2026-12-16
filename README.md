@@ -60,6 +60,26 @@ Shorthand for `scan --rule colors/,spacing/,typography/,radius/,shadows/`. Runs 
 | `--save-baseline` | Save current violations as baseline |
 | `--ignore-baseline` | Ignore baseline file even if it exists |
 
+### Live — Watch drift in real time
+
+```bash
+remediation live [path]
+```
+
+Watches a directory and redraws the health score, a "since start" delta, the violations added/resolved by your last save, and the top offending files as you edit. Uses the same rules and score formula as `scan`; the numbers match a cold `scan` once the global rules have refreshed (about a second after the last save — file-rule results are shown first, so the score can briefly lag). Needs a directory (not a single file). Requires recursive file watching: macOS and Windows, or Linux with Node ≥ 20 (older Linux Node can't start it). Non-TTY output (pipes, CI logs) falls back to plain log text: a short block (one score line, then one line per added/resolved violation) printed only when violations, the score, or a warning change — saves that leave violations untouched print nothing.
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Emit NDJSON events: `ready` (full violation list), `update` (`score`, `summary`, `added[]`, `resolved[]`), and `error` (`message`, or `warning` when `remediation.config.js` fails to reload — the previous config stays active). A fatal `error` (file watcher failure) is followed by exit code 1 |
+| `--once` | Scan once, print, and exit — for CI. Exit code 1 per `--fail-on` |
+| `--fail-on <severity>` | With `--once`: fail on `error` (default) or `warning` |
+| `--no-project-rules` | Skip the global `drift`/`token-bypass` rules (faster, but scores differ from `scan`) |
+| `--ignore-baseline` | Ignore baseline file even if it exists |
+
+Violation `id`s are a JSON tuple of rule, relative file, message and the occurrence number of that message in the file. They survive line shifts, but if an earlier *identical* violation (same rule and message in the same file) is added or removed, later duplicates renumber — treat ids as stable only while duplicate ordering is unchanged.
+
+File rules re-run per saved file; the global rules (`drift`, `token-bypass`) re-run about a second after the last change. Editing `remediation.config.js` reloads everything; if the new config fails to load, the previous one stays in effect and a warning is shown. Stop with Ctrl+C.
+
 ### Analyze — Design system analysis + codemod
 
 ```bash

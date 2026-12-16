@@ -43,6 +43,14 @@ and resolver. Component-agnostic: no catalog — every detected component is
 re-emitted as itself.
 _Avoid_: widget, module
 
+**Live Session**:
+A running `remediation live` watch over a directory: caches per-file Rule results
+by content hash and re-runs only what a save touched. Its score equals a cold
+`scan` once the Global Rules (`drift`, `token-bypass`) have refreshed — they can't
+be cached per file and re-run on a ~1s debounce, so the score can briefly lag
+after a save. With `--no-project-rules` it intentionally differs from `scan`.
+_Avoid_: watch mode, daemon, dev server
+
 **User**:
 A front-end developer running remediation on their React project.
 _Avoid_: consumer, client
