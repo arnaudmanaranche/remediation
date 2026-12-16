@@ -29,6 +29,17 @@ describe('live events', () => {
     expect((e as { added: unknown[] }).added).toHaveLength(1);
   });
 
+  it('update serializes resolved violations (and keeps added empty)', () => {
+    const [[id, violation]] = [...keyViolations(result, '/p')];
+    const e = buildUpdateEvent('/p', result, [], [{ id, violation }], undefined, at);
+    if (e.type !== 'update') throw new Error(`expected an update event, got ${e.type}`);
+    expect(e.added).toEqual([]);
+    expect(e.resolved).toEqual([{
+      id, rule: 'colors/hardcoded', severity: 'warning', file: 'src/A.tsx',
+      line: 3, column: 2, message: 'bad #fff', suggestion: 'use a token',
+    }]);
+  });
+
   it('a warning with no violation changes is reported as an error event', () => {
     const e = buildUpdateEvent('/p', result, [], [], 'config not reloaded', at);
     expect(e.type).toBe('error');
