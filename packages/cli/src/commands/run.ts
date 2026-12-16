@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import { scanProject, allRules } from '../core/index';
 import { ScanProgress } from '../core/scanner';
-import { saveBaseline, loadBaseline, filterNewViolations } from '../core/baseline';
+import { saveBaseline, applyBaseline } from '../core/baseline';
+import { calculateHealthScore, getHealthLabel } from '../core/score';
 import { withTelemetry } from '../telemetry/instrument';
 import pc from 'picocolors';
 import * as fs from 'fs';
@@ -131,20 +132,10 @@ program
       }
 
       if (!options.ignoreBaseline) {
-        const baseline = loadBaseline(scanPath);
-        if (baseline !== null) {
-          const all = result.files.flatMap((f: any) => f.violations);
-          const { fresh, suppressed } = filterNewViolations(all, baseline, scanPath);
-          if (suppressed > 0) {
-            const freshFiles = result.files
-              .map((f: any) => ({ ...f, violations: f.violations.filter((v: any) => fresh.includes(v)) }))
-              .filter((f: any) => f.violations.length > 0);
-            const errors = fresh.filter((v: any) => v.severity === 'error').length;
-            const warnings = fresh.filter((v: any) => v.severity === 'warning').length;
-            const infos = fresh.filter((v: any) => v.severity === 'info').length;
-            result = { ...result, files: freshFiles, summary: { total: fresh.length, errors, warnings, infos } };
-            console.log(pc.dim(`  ${suppressed} violation${suppressed > 1 ? 's' : ''} suppressed by baseline`));
-          }
+        const applied = applyBaseline(result, scanPath);
+        result = applied.result;
+        if (applied.suppressed > 0) {
+          console.log(pc.dim(`  ${applied.suppressed} violation${applied.suppressed > 1 ? 's' : ''} suppressed by baseline`));
         }
       }
 
@@ -195,20 +186,10 @@ program
       }
 
       if (!options.ignoreBaseline) {
-        const baseline = loadBaseline(scanPath);
-        if (baseline !== null) {
-          const all = result.files.flatMap((f: any) => f.violations);
-          const { fresh, suppressed } = filterNewViolations(all, baseline, scanPath);
-          if (suppressed > 0) {
-            const freshFiles = result.files
-              .map((f: any) => ({ ...f, violations: f.violations.filter((v: any) => fresh.includes(v)) }))
-              .filter((f: any) => f.violations.length > 0);
-            const errors = fresh.filter((v: any) => v.severity === 'error').length;
-            const warnings = fresh.filter((v: any) => v.severity === 'warning').length;
-            const infos = fresh.filter((v: any) => v.severity === 'info').length;
-            result = { ...result, files: freshFiles, summary: { total: fresh.length, errors, warnings, infos } };
-            console.log(pc.dim(`  ${suppressed} violation${suppressed > 1 ? 's' : ''} suppressed by baseline`));
-          }
+        const applied = applyBaseline(result, scanPath);
+        result = applied.result;
+        if (applied.suppressed > 0) {
+          console.log(pc.dim(`  ${applied.suppressed} violation${applied.suppressed > 1 ? 's' : ''} suppressed by baseline`));
         }
       }
 
@@ -374,21 +355,6 @@ function getProgressBar(value: number, total: number, color: 'red' | 'yellow' | 
   return colorFn('█'.repeat(filled)) + pc.dim('░'.repeat(empty));
 }
 
-function calculateHealthScore(result: any): { current: number; potential: number } {
-  const { errors, warnings, infos } = result.summary;
-
-  const raw = (errors * 10) + (warnings * 2) + (infos * 0.5);
-  const risk = Math.min(Math.round(Math.log(raw + 1) * 15), 100);
-  const current = Math.max(0, 100 - risk);
-
-  // Potential assumes ~70% of violations are fixable
-  const fixableRaw = (errors * 10) + (warnings * 1.5) + (infos * 0.3);
-  const potentialRisk = Math.min(Math.round(Math.log(fixableRaw * 0.3 + 1) * 15), 100);
-  const potential = Math.max(current, Math.max(0, 100 - potentialRisk));
-
-  return { current, potential };
-}
-
 function printHealthScore(score: number, potentialScore?: number) {
   const width = 30;
   const filled = Math.round((score / 100) * width);
@@ -412,14 +378,6 @@ function printHealthScore(score: number, potentialScore?: number) {
   }
 
   console.log(pc.bold('└────────────────────────────────────────┘'));
-}
-
-function getHealthLabel(score: number): string {
-  if (score >= 90) return 'Excellent';
-  if (score >= 70) return 'Good';
-  if (score >= 40) return 'Needs work';
-  if (score >= 20) return 'Poor';
-  return 'Critical';
 }
 
 function generateReport(result: any, basePath: string): string {

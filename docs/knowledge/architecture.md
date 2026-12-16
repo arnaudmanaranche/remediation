@@ -16,6 +16,24 @@
 - The rules in `packages/cli/src/core/rules/` consume the same extractor via
   `ast/ruleHelpers.ts`.
 
+## `scan` engine — building blocks
+
+`packages/cli/src/core/scanner.ts` exposes the pieces `scanProject` is composed
+from, so incremental consumers (planned `live` watch mode) can reuse them:
+`createScanContext` (config + rules split), `collectFiles`, `scanFile` (one
+file → `FileViolation | null`), `runProjectRules`, `buildScanResult`.
+
+- **File rules** (`detect`) are pure per file → cacheable per file.
+- **Global rules** (`detectProject`: `drift`, `token-bypass`) walk the whole
+  tree themselves, so one edit can change violations in other files (`drift`
+  is cross-file; `token-bypass` depends on the token map/config). They cannot be
+  cached per file. They also don't honor `config.ignore` (only `collectFiles` does).
+- Health score + label: `core/score.ts` (shared, not in `commands/run.ts`).
+  Baseline filtering: `applyBaseline` in `core/baseline.ts`. Baseline keys
+  include the line number, so they are not shift-tolerant.
+- The `analyze` pipeline (clustering) is whole-project by construction and is
+  not part of this engine.
+
 ## Value tokenization — shared
 
 - `pipeline/valueTokenizer.ts` (`splitValueTokens`) splits a compound CSS value
