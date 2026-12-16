@@ -101,6 +101,23 @@ describe('LiveSession parity with a cold scan', () => {
     expect(s.snapshot().summary.total).toBe(0); // previous config still in effect
   });
 
+  it.each([['null', 'null'], ['an array', '[]'], ['a string', "'x'"]])(
+    'keeps the previous config when the config exports %s',
+    async (_name, exported) => {
+      write('src/A.tsx', comp('A', '#ff0000'));
+      write('remediation.config.js', "module.exports = { ignore: ['src'] };\n");
+      const s = new LiveSession(dir, allRules, { baseline: false });
+      await s.start();
+      expect(s.snapshot().summary.total).toBe(0); // 'src' ignored
+
+      write('remediation.config.js', `module.exports = ${exported};\n`);
+      const outcome = s.applyChanges(['remediation.config.js']);
+      expect(outcome.configReloaded).toBe(false);
+      expect(outcome.configError).toMatch(/must export an object/);
+      expect(s.snapshot().summary.total).toBe(0); // not silently reset to defaults
+    }
+  );
+
   it('executes the config module once per reload', async () => {
     write('src/A.tsx', comp('A', '#ff0000'));
     const g = globalThis as unknown as { __cfgLoads?: number };

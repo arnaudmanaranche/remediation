@@ -59,6 +59,12 @@ export function loadConfig(projectPath: string): RemediationConfig {
 }
 
 function validateConfig(config: any): RemediationConfig {
+  // `module.exports = null` / a string / an array would otherwise surface as an
+  // obscure TypeError (or be silently read as an empty config).
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error(`${CONFIG_FILE} must export an object (module.exports = { ... })`);
+  }
+
   const validated: RemediationConfig = {};
 
   if (Array.isArray(config.ignore)) {
