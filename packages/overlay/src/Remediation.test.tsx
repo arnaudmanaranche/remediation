@@ -1,12 +1,16 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { Remediation } from './Remediation';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-afterEach(() => {
+const mounted: Root[] = [];
+
+afterEach(async () => {
   vi.unstubAllEnvs();
+  // Unmount before clearing the DOM so no React root leaks between tests.
+  await act(async () => mounted.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
 });
 
@@ -14,6 +18,7 @@ async function render() {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
+  mounted.push(root);
   await act(async () => root.render(<Remediation />));
   return container;
 }
