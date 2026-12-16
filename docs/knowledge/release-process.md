@@ -1,10 +1,14 @@
 # Release process
 
-Two packages are released, each as its own release-please component with its own
-release PR (`separate-pull-requests: true`): `packages/cli` (npm `remediation`) and
-`packages/overlay` (npm `remediation-overlay`; **currently `private: true`** while it is
-a scaffold — remove that flag in the PR that makes it publishable). The website is not
-published to a registry.
+`packages/cli` (npm `remediation`) is the released package. `packages/overlay` (npm
+`remediation-overlay`) is a **scaffold that is not released yet**: it is `private: true`.
+Both are release-please components with their own release PR
+(`separate-pull-requests: true`). The website is not published to a registry.
+
+**Caveat:** release-please does not honor `private`, so a `feat(overlay)` / `fix(overlay)`
+commit still opens an overlay release PR. `publish.yml` skips a private overlay with a
+warning, but remove `private` in the PR that makes the overlay publishable (and extend
+`NPM_TOKEN`, below) before merging its release PR.
 
 Tags are `<package>-v<version>` (`remediation-v1.3.0`, `remediation-overlay-v0.1.0`).
 `publish.yml` picks the package to publish from the release tag; `workflow_dispatch`
