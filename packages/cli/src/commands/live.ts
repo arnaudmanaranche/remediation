@@ -140,7 +140,8 @@ export function registerLiveCommand(program: Command) {
         let chain: Promise<void> = Promise.resolve();
         const enqueue = (job: () => Promise<void> | void) => {
           chain = chain.then(job).catch(err => {
-            console.error(pc.red(`live: ${(err as Error).message}`));
+            // Rejections aren't always Errors; consumers must see that updates may have stopped.
+            reportError(`scan failed: ${err instanceof Error ? err.message : String(err)}`);
           });
         };
 
