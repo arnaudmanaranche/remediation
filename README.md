@@ -70,7 +70,7 @@ Watches a directory and redraws the health score, a "since start" delta, the vio
 
 | Flag | Description |
 |------|-------------|
-| `--json` | Emit NDJSON events: `ready` (full violation list) then `update` (`score`, `summary`, `added[]`, `resolved[]`; each violation has a stable `id`) |
+| `--json` | Emit NDJSON events: `ready` (full violation list), `update` (`score`, `summary`, `added[]`, `resolved[]`), and `error` (`message`, or `warning` when `remediation.config.js` fails to reload — the previous config stays active). A fatal `error` (file watcher failure) is followed by exit code 1 |
 | `--once` | Scan once, print, and exit — for CI. Exit code 1 per `--fail-on` |
 | `--fail-on <severity>` | With `--once`: fail on `error` (default) or `warning` |
 | `--no-project-rules` | Skip the global `drift`/`token-bypass` rules (faster, but scores differ from `scan`) |
