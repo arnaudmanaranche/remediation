@@ -73,7 +73,7 @@ Watches a directory and redraws the health score, a "since start" delta, the vio
 | `--json` | Emit NDJSON events: `ready` (full violation list), `update` (`score`, `summary`, `added[]`, `resolved[]`), and `error` (`message`, or `warning` when `remediation.config.js` fails to reload — the previous config stays active). A fatal `error` (file watcher failure) is followed by exit code 1 |
 | `--once` | Scan once, print, and exit — for CI. Exit code 1 per `--fail-on` |
 | `--fail-on <severity>` | With `--once`: fail on `error` (default) or `warning` |
-| `--serve` | Also serve a **read-only local feed** for dev overlays and editor integrations: `GET /health`, `GET /state` (same shape as `ready`), `GET /events` (Server-Sent Events: `ready`, then `update`/`error`). Binds `127.0.0.1` only |
+| `--serve` | (Not combinable with `--once`.) Also serve a **read-only local feed** for dev overlays and editor integrations: `GET /health`, `GET /state` (same shape as `ready`), `GET /events` (Server-Sent Events: `ready`, then `update`/`error`). Binds `127.0.0.1` only |
 | `--port <port>` | With `--serve`: port to listen on (default `7421`; `0` picks a free one) |
 | `--token <token>` | With `--serve`: fixed access token, min 12 chars (default: random per run) |
 | `--no-project-rules` | Skip the global `drift`/`token-bypass` rules (faster, but scores differ from `scan`) |
