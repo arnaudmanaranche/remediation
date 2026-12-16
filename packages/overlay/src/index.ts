@@ -1,2 +1,2 @@
-export { Remediation } from './Remediation';
-export type { RemediationProps } from './Remediation';
+export { Remediation } from './Remediation.js';
+export type { RemediationProps } from './Remediation.js';

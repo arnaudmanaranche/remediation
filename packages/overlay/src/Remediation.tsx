@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { isProduction } from './env';
+import { isProduction } from './env.js';
 
 export interface RemediationProps {
   /** Base URL of `remediation live --serve`, e.g. http://127.0.0.1:7421 */
