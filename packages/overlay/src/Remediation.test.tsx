@@ -35,7 +35,8 @@ describe('<Remediation />', () => {
       </>
     );
     const text = container.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text).toContain('4 drifts in 1 element');
+    expect(text).toContain('4 drifts');
+    expect(text).toContain('4 issues in 1 element');
     expect(text).toContain('button.cta');
     expect(text).toContain('padding-left');
     expect(text).toContain('17px');
@@ -86,7 +87,7 @@ describe('<Remediation />', () => {
         <Remediation tokens={tokens} defaultOpen />
       </>
     );
-    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('no drift');
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('No drift');
   });
 
   it('rescans when the DOM changes', async () => {
@@ -96,7 +97,7 @@ describe('<Remediation />', () => {
         <Remediation tokens={tokens} />
       </>
     );
-    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('no drift');
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('No drift');
 
     const el = document.createElement('div');
     el.style.padding = '17px';
@@ -117,6 +118,42 @@ describe('<Remediation />', () => {
     } finally {
       document.documentElement.removeAttribute('style');
     }
+  });
+
+  it('exposes the toggle state and closes the panel on Escape, returning focus to the toggle', async () => {
+    const container = await render(
+      <>
+        <p style={{ padding: '17px' }}>drift</p>
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const pill = container.querySelector<HTMLButtonElement>('.rem-pill')!;
+    expect(pill.getAttribute('aria-expanded')).toBe('true');
+    expect(pill.getAttribute('aria-controls')).toBe(container.querySelector('.rem-panel')!.id);
+
+    await act(async () => {
+      container.querySelector('.rem-copy')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+    expect(container.querySelector('.rem-panel')).toBeNull();
+    expect(pill.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(pill);
+  });
+
+  it('labels each outline badge for assistive tech and follows the appearance prop', async () => {
+    // jsdom has no layout (every box is 0x0, which the overlay skips), so give elements a size.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
+    });
+    const container = await render(
+      <>
+        <p style={{ padding: '17px' }}>drift</p>
+        <Remediation tokens={tokens} appearance="dark" />
+      </>
+    );
+    expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
+    expect(container.querySelector('.rem-badge')!.getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+    rect.mockRestore();
   });
 
   it('renders nothing when NODE_ENV is production', async () => {
