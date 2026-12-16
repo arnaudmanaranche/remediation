@@ -136,6 +136,13 @@ export function registerLiveCommand(program: Command) {
           return;
         }
 
+        // Watch-mode counters; also recorded on the early exit when the watcher can't start.
+        const recordSessionAttributes = () => span?.setAttributes({
+          'live.updates': updates,
+          'live.project_rule_runs': projectRuns,
+          'live.duration_s': Math.round((Date.now() - startedAt) / 1000),
+        });
+
         // Watch mode: serialize work so overlapping saves can't interleave scans.
         let chain: Promise<void> = Promise.resolve();
         const enqueue = (job: () => Promise<void> | void) => {
@@ -175,6 +182,7 @@ export function registerLiveCommand(program: Command) {
           // old Linux Node, EMFILE/ENOSPC, EACCES) — it never reaches the 'error' event.
           reportError(`could not start file watcher: ${error instanceof Error ? error.message : String(error)}`);
           process.exitCode = 1;
+          recordSessionAttributes();
           return;
         }
 
@@ -189,11 +197,7 @@ export function registerLiveCommand(program: Command) {
         });
         await chain;
 
-        span?.setAttributes({
-          'live.updates': updates,
-          'live.project_rule_runs': projectRuns,
-          'live.duration_s': Math.round((Date.now() - startedAt) / 1000),
-        });
+        recordSessionAttributes();
       });
     });
 }
