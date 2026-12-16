@@ -93,6 +93,14 @@ export function registerLiveCommand(program: Command) {
           }
         };
 
+        const reportError = (message: string) => {
+          if (options.json) {
+            console.log(JSON.stringify({ type: 'error', at: new Date().toISOString(), message }));
+          } else {
+            console.error(pc.red(`live: ${message}`));
+          }
+        };
+
         const publish = (warning?: string) => {
           result = session.snapshot();
           const next = keyViolations(result, watchPath);
@@ -147,21 +155,27 @@ export function registerLiveCommand(program: Command) {
           }), PROJECT_RULES_DEBOUNCE_MS);
         };
 
+        let stopWatching: () => void = () => {};
         const watcher = watchDirectory(watchPath, (rels) => enqueue(() => {
           const outcome = session.applyChanges(rels);
           const warning = outcome.configError ? `remediation.config.js not reloaded: ${outcome.configError}` : undefined;
           if (outcome.filesUpdated > 0 || warning) publish(warning);
           if (outcome.projectDirty) scheduleProjectRules();
-        }));
+        }), undefined, (error) => {
+          // The watch itself failed (tree removed, watch limit hit): nothing more will arrive.
+          reportError(`file watcher failed: ${error.message}`);
+          process.exitCode = 1;
+          stopWatching();
+        });
 
         await new Promise<void>((resolve) => {
-          const stop = () => {
+          stopWatching = () => {
             clearTimeout(projectTimer);
             watcher.close();
             resolve();
           };
-          process.once('SIGINT', stop);
-          process.once('SIGTERM', stop);
+          process.once('SIGINT', stopWatching);
+          process.once('SIGTERM', stopWatching);
         });
         await chain;
 

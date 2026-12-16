@@ -15,7 +15,8 @@ const NOISE = new Set(['node_modules', '.git']);
 export function watchDirectory(
   root: string,
   onChange: (relPaths: string[]) => void,
-  debounceMs = 100
+  debounceMs = 100,
+  onError?: (error: Error) => void
 ): DirectoryWatcher {
   let pending = new Set<string>();
   let timer: NodeJS.Timeout | undefined;
@@ -32,6 +33,10 @@ export function watchDirectory(
       onChange(batch);
     }, debounceMs);
   });
+
+  // Without a listener, an 'error' event (watched tree removed, watch limit hit)
+  // is thrown as an uncaught exception and kills the process.
+  watcher.on('error', (error) => onError?.(error));
 
   return {
     close() {
