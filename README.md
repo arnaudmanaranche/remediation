@@ -73,10 +73,17 @@ Watches a directory and redraws the health score, a "since start" delta, the vio
 | `--json` | Emit NDJSON events: `ready` (full violation list), `update` (`score`, `summary`, `added[]`, `resolved[]`), and `error` (`message`, or `warning` when `remediation.config.js` fails to reload — the previous config stays active). A fatal `error` (file watcher failure) is followed by exit code 1 |
 | `--once` | Scan once, print, and exit — for CI. Exit code 1 per `--fail-on` |
 | `--fail-on <severity>` | With `--once`: fail on `error` (default) or `warning` |
+| `--serve` | (Not combinable with `--once`.) Also serve a **read-only local feed** for dev overlays and editor integrations: `GET /health`, `GET /state` (same shape as `ready`), `GET /events` (Server-Sent Events: `ready`, then `update`/`error`). Binds `127.0.0.1` only |
+| `--port <port>` | With `--serve`: port to listen on (default `7421`; `0` picks a free one) |
+| `--token <token>` | With `--serve`: fixed access token, min 12 chars (default: random per run) |
 | `--no-project-rules` | Skip the global `drift`/`token-bypass` rules (faster, but scores differ from `scan`) |
 | `--ignore-baseline` | Ignore baseline file even if it exists |
 
 Violation `id`s are a JSON tuple of rule, relative file, message and the occurrence number of that message in the file. They survive line shifts, but if an earlier *identical* violation (same rule and message in the same file) is added or removed, later duplicates renumber — treat ids as stable only while duplicate ordering is unchanged.
+
+**Consuming `/events`.** Events are named `ready`, `update` and `error`. An SSE event named `error` is delivered to the same listeners `EventSource` uses for connection failures (`onerror`), so a handler must check `event.data`: a server-sent `error` carries a JSON string (a config-reload warning is not a disconnect), while a dropped connection has no data.
+
+**Feed security (`--serve`).** Requests need the token (`Authorization: Bearer <token>`, or `?token=` for `EventSource`), the `Host` header must be a loopback name (blocks DNS rebinding), and a present `Origin` must be `localhost`/`127.0.0.1`/`[::1]` — other websites are refused and get no CORS headers. There is no write endpoint. The token is printed in the terminal view; without a TTY (pipes, CI logs) as a plain `feed: <url>  token: <token>` line on stdout; and with `--json` as a `listening` JSON line on **stderr** (stdout stays a pure `ready`/`update`/`error` stream); anything that can read it can read your violation list and source paths, so don't share it.
 
 File rules re-run per saved file; the global rules (`drift`, `token-bypass`) re-run about a second after the last change. Editing `remediation.config.js` reloads everything; if the new config fails to load, the previous one stays in effect and a warning is shown. Stop with Ctrl+C.
 
