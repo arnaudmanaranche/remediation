@@ -24,9 +24,13 @@ export interface ScanContext {
   projectRules: Rule[];
 }
 
-export function createScanContext(projectPath: string, rules: Rule[]): ScanContext {
+export function createScanContext(
+  projectPath: string,
+  rules: Rule[],
+  preloadedConfig?: RemediationConfig
+): ScanContext {
   const configDir = fs.statSync(projectPath).isFile() ? path.dirname(projectPath) : projectPath;
-  const config = loadConfig(configDir);
+  const config = preloadedConfig ?? loadConfig(configDir);
   const activeRules = filterRulesByConfig(rules, config);
   return {
     config,

@@ -101,6 +101,20 @@ describe('LiveSession parity with a cold scan', () => {
     expect(s.snapshot().summary.total).toBe(0); // previous config still in effect
   });
 
+  it('executes the config module once per reload', async () => {
+    write('src/A.tsx', comp('A', '#ff0000'));
+    const g = globalThis as unknown as { __cfgLoads?: number };
+    g.__cfgLoads = 0;
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    write('remediation.config.js', "globalThis.__cfgLoads = (globalThis.__cfgLoads || 0) + 1;\nmodule.exports = { ignore: [] };\n");
+    g.__cfgLoads = 0;
+    expect(s.applyChanges(['remediation.config.js']).configReloaded).toBe(true);
+    expect(g.__cfgLoads).toBe(1);
+    delete g.__cfgLoads;
+  });
+
   it('a severity-only config change keeps violation ids but changes the summary', async () => {
     write('src/A.tsx', comp('A', '#ff0000'));
     const s = new LiveSession(dir, allRules, { baseline: false });

@@ -14,6 +14,7 @@ import {
   scanFile,
 } from '../scanner';
 import { applyBaseline } from '../baseline';
+import { loadConfigStrict } from '../config';
 
 const CONFIG_FILE = 'remediation.config.js';
 
@@ -154,20 +155,15 @@ export class LiveSession {
   }
 
   private reloadConfig(): { reloaded: boolean; error?: string } {
-    const configPath = path.resolve(this.root, CONFIG_FILE);
-
     // loadConfig() swallows errors and falls back to defaults; a half-typed
-    // config would silently reset ignores/rules. Pre-check and keep the old one.
-    if (fs.existsSync(configPath)) {
-      try {
-        delete require.cache[require.resolve(configPath)];
-        require(configPath);
-      } catch (error) {
-        return { reloaded: false, error: (error as Error).message };
-      }
+    // config would silently reset ignores/rules. Load strictly — once, so a
+    // stateful config module isn't executed twice — and keep the old context on failure.
+    try {
+      const config = loadConfigStrict(this.root);
+      this.ctx = createScanContext(this.root, this.rules, config);
+      return { reloaded: true };
+    } catch (error) {
+      return { reloaded: false, error: error instanceof Error ? error.message : String(error) };
     }
-
-    this.ctx = createScanContext(this.root, this.rules);
-    return { reloaded: true };
   }
 }

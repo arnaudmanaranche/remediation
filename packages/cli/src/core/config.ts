@@ -31,18 +31,27 @@ const DEFAULT_IGNORE = [
   'temp',
 ];
 
-export function loadConfig(projectPath: string): RemediationConfig {
+/**
+ * Load and validate the config, throwing on any failure (syntax error, throwing
+ * module, invalid export). A missing file is not an error: defaults apply.
+ * Executes the config module exactly once per call.
+ */
+export function loadConfigStrict(projectPath: string): RemediationConfig {
   const configPath = path.join(projectPath, CONFIG_FILE);
 
   if (!fs.existsSync(configPath)) {
     return { ignore: [...DEFAULT_IGNORE] };
   }
 
+  const absolutePath = path.resolve(configPath);
+  delete require.cache[require.resolve(absolutePath)];
+  const config = require(absolutePath);
+  return validateConfig(config);
+}
+
+export function loadConfig(projectPath: string): RemediationConfig {
   try {
-    const absolutePath = path.resolve(configPath);
-    delete require.cache[require.resolve(absolutePath)];
-    const config = require(absolutePath);
-    return validateConfig(config);
+    return loadConfigStrict(projectPath);
   } catch (error) {
     console.error(`Failed to load ${CONFIG_FILE}:`, error);
     return { ignore: [...DEFAULT_IGNORE] };
