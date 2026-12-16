@@ -6,6 +6,12 @@
  */
 export function isProduction(): boolean {
   if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production') return true;
-  const meta = import.meta as unknown as { env?: { PROD?: boolean } };
-  return meta.env?.PROD === true;
+  // Written as the exact expression `import.meta.env.PROD` (no alias, no cast at the
+  // access site): Vite replaces it statically, and an alias would hide it from the bundler
+  // so the guard would read `undefined` in a production build and fail open.
+  try {
+    return import.meta.env.PROD === true;
+  } catch {
+    return false; // not running under Vite: `import.meta.env` is undefined
+  }
 }
