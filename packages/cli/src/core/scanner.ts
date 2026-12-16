@@ -183,6 +183,21 @@ export function isScannableFile(
   return extensions.some(ext => segments[segments.length - 1].endsWith(ext));
 }
 
+/** Would `collectFiles(root, ...)` descend into the directory `relPath`? */
+export function isScannableDirectory(root: string, relPath: string, config: RemediationConfig = {}): boolean {
+  const ignorePatterns = config.ignore || [];
+  const segments = relPath.split(/[\\/]/).filter(Boolean);
+  if (segments.length === 0) return false;
+
+  let current = root;
+  for (const seg of segments) {
+    current = path.join(current, seg);
+    if (shouldIgnoreFile(current, ignorePatterns)) return false;
+    if (seg.startsWith('.') || seg === 'node_modules') return false;
+  }
+  return true;
+}
+
 function runRules(file: FileContent, rules: Rule[], config: RemediationConfig = {}): Violation[] {
   const violations: Violation[] = [];
 

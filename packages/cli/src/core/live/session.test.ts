@@ -65,6 +65,27 @@ describe('LiveSession parity with a cold scan', () => {
     await expectParity(s);
   });
 
+  it('reconciles directory-only events (rename and delete of a directory)', async () => {
+    write('src/sub/X.tsx', comp('X', '#ff0000'));
+    write('src/sub/deep/Y.tsx', comp('Y', '#00ff00'));
+    write('src/keep/Z.tsx', comp('Z', '#0000ff'));
+    const s = new LiveSession(dir, allRules, { baseline: false });
+    await s.start();
+
+    // macOS recursive fs.watch can report just the directories, not their files
+    fs.renameSync(path.join(dir, 'src/sub'), path.join(dir, 'src/sub2'));
+    const renamed = s.applyChanges(['src/sub', 'src/sub2']);
+    expect(renamed.filesUpdated).toBe(4); // 2 dropped + 2 picked up under the new name
+    expect(renamed.projectDirty).toBe(true);
+    await s.refreshProjectRules();
+    await expectParity(s);
+
+    fs.rmSync(path.join(dir, 'src/sub2'), { recursive: true });
+    expect(s.applyChanges(['src/sub2']).filesUpdated).toBe(2);
+    await s.refreshProjectRules();
+    await expectParity(s);
+  });
+
   it('ignores unchanged content (same hash) and non-scannable paths', async () => {
     write('src/A.tsx', comp('A', '#ff0000'));
     write('node_modules/x/index.js', comp('X', '#abcdef'));

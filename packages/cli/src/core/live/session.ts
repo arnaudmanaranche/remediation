@@ -9,6 +9,7 @@ import {
   collectFiles,
   createScanContext,
   detectProjectViolations,
+  isScannableDirectory,
   isScannableFile,
   mergeFileViolations,
   scanFile,
@@ -35,6 +36,14 @@ export interface ChangeOutcome {
   projectDirty: boolean;
   /** Config failed to load; the previous config is still in effect. */
   configError?: string;
+}
+
+function isDirectory(p: string): boolean {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 interface CacheEntry {
@@ -130,9 +139,25 @@ export class LiveSession {
     }
 
     for (const rel of relPaths) {
-      if (!rel || !isScannableFile(this.root, rel, this.extensions, this.ctx.config)) continue;
-      outcome.projectDirty = true;
-      if (this.refreshFile(path.join(this.root, rel))) outcome.filesUpdated++;
+      if (!rel) continue;
+      const abs = path.join(this.root, rel);
+
+      if (!isDirectory(abs) && isScannableFile(this.root, rel, this.extensions, this.ctx.config)) {
+        outcome.projectDirty = true;
+        if (this.refreshFile(abs)) outcome.filesUpdated++;
+        continue;
+      }
+
+      // Recursive fs.watch (macOS) may report only a directory when it is
+      // renamed, moved or deleted, with no events for its children. Reconcile
+      // the subtree (also covers a deleted path that was a directory).
+      if (isScannableDirectory(this.root, rel, this.ctx.config)) {
+        const updated = this.reconcileSubtree(abs);
+        if (updated > 0) {
+          outcome.filesUpdated += updated;
+          outcome.projectDirty = true;
+        }
+      }
     }
 
     return outcome;
@@ -169,6 +194,22 @@ export class LiveSession {
 
     this.cache.set(file, { hash, result: scanFile({ path: file, content }, this.ctx) });
     return true;
+  }
+
+  /** Re-sync cached files under `dir` with disk (dir may have been deleted or just appeared). */
+  private reconcileSubtree(dir: string): number {
+    const prefix = dir + path.sep;
+    const present = new Set(isDirectory(dir) ? collectFiles(dir, this.extensions, this.ctx.config) : []);
+    let updated = 0;
+
+    for (const file of [...this.cache.keys()]) {
+      if (file.startsWith(prefix) && !present.has(file)) {
+        this.cache.delete(file);
+        updated++;
+      }
+    }
+    for (const file of present) if (this.refreshFile(file)) updated++;
+    return updated;
   }
 
   /** Content hash of the config file ('absent' when there is none). */
