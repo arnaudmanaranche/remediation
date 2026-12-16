@@ -50,6 +50,13 @@ export function saveBaseline(violations: Violation[], projectPath: string): void
   fs.writeFileSync(baselinePath(projectPath), JSON.stringify(baseline, null, 2), 'utf-8');
 }
 
+function isBaselineViolation(v: unknown): v is BaselineViolation {
+  if (!v || typeof v !== 'object') return false;
+  const b = v as Record<string, unknown>;
+  return typeof b.rule === 'string' && typeof b.file === 'string' &&
+    typeof b.line === 'number' && typeof b.message === 'string';
+}
+
 function loadBaseline(projectPath: string): BaselineViolation[] | null {
   const filePath = baselinePath(projectPath);
   if (!fs.existsSync(filePath)) {
@@ -58,8 +65,10 @@ function loadBaseline(projectPath: string): BaselineViolation[] | null {
 
   try {
     const raw = fs.readFileSync(filePath, 'utf-8');
-    const parsed: BaselineFile = JSON.parse(raw);
-    return parsed.violations ?? null;
+    const parsed = JSON.parse(raw);
+    // A valid-JSON-but-wrong-shape file must read as "no baseline", not crash the scan.
+    if (!parsed || !Array.isArray(parsed.violations)) return null;
+    return parsed.violations.filter(isBaselineViolation);
   } catch {
     return null;
   }

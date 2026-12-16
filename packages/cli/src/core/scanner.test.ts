@@ -52,6 +52,36 @@ describe('scanner building blocks', () => {
   });
 });
 
+describe('applyBaseline with a malformed baseline file', () => {
+  it.each([
+    ['violations is not an array', '{"violations": {}}'],
+    ['null', 'null'],
+    ['not JSON', '{oops'],
+  ])('treats %s as no baseline', async (_name, content) => {
+    const dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-baseline-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'A.tsx'), "export const A = () => <div style={{ color: '#ff0000' }} />;\n");
+      fs.writeFileSync(path.join(dir, '.remediation-baseline.json'), content);
+      const result = await scanProject(dir, allRules);
+      expect(applyBaseline(result, dir)).toEqual({ result, suppressed: 0 });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores malformed entries inside a valid violations array', async () => {
+    const dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-baseline-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'A.tsx'), "export const A = () => <div style={{ color: '#ff0000' }} />;\n");
+      fs.writeFileSync(path.join(dir, '.remediation-baseline.json'), '{"violations": [null, 1, {"rule": 5}]}');
+      const result = await scanProject(dir, allRules);
+      expect(applyBaseline(result, dir).suppressed).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('applyBaseline', () => {
   it('suppresses baselined violations and recomputes the summary', async () => {
     const dir = fs.mkdtempSync(path.join(process.cwd(), '.remediation-baseline-'));
