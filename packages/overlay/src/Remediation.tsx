@@ -71,6 +71,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
       schedule();
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    // <html> is scanned too (page background, base text colour), but sits outside <body>.
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
 
     let raf = 0;
     const reposition = () => {

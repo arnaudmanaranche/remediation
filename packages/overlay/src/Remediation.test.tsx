@@ -106,6 +106,19 @@ describe('<Remediation />', () => {
     expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('4 drifts');
   });
 
+  it('rescans when <html> itself changes, not only <body> and below', async () => {
+    const container = await render(<Remediation tokens={tokens} />);
+    const text = () => container.querySelector('[data-remediation-overlay]')!.textContent!;
+    expect(text()).toContain('no drift');
+    try {
+      document.documentElement.style.paddingLeft = '17px';
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+    } finally {
+      document.documentElement.removeAttribute('style');
+    }
+  });
+
   it('renders nothing when NODE_ENV is production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const container = await render(<Remediation tokens={tokens} />);
