@@ -19,7 +19,7 @@ node packages/cli/dist/index.js analyze <path> --codemod [--no-dry-run]
 ## Overlay (`packages/overlay`)
 
 Dev-only React overlay (`remediation-overlay`, private and unreleased) that shows design-token
-drift in the running app. **Today** `<Remediation />` takes a `TokenSet` as a prop, scans the page's
+drift in the running app. **Today** `<Remediation />` takes `tokens` as a prop, either a `TokenSet` or the `remediation.config.js` value-to-token-name map (`{ '#2563eb': 'colors.primary' }`, converted by `tokensFromConfig`, so config tokens can be passed as they are), scans the page's
 computed styles against it, and lists what is off-token in a panel (nothing renders in production
 builds); it is not yet fed by `remediation live --serve`. ESM via plain `tsc` (`module: NodeNext`, `jsx: react-jsx`), React ≥18
 as a peer dependency; meant for bundlers (Vite/Next), and the built output also loads in
