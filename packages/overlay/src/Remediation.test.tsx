@@ -37,8 +37,8 @@ describe('<Remediation />', () => {
       </>
     );
     const text = container.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text).toContain('4 drifts');
-    expect(text).toContain('4 issues in 1 element');
+    expect(text).toContain('1 finding');
+    expect(text).toContain('1 finding in 1 element');
     expect(text).toContain('button.cta');
     expect(text).toContain('padding-left');
     expect(text).toContain('17px');
@@ -106,7 +106,7 @@ describe('<Remediation />', () => {
     container.querySelector('#host')!.appendChild(el);
     await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
 
-    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('4 drifts');
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('1 finding');
   });
 
   it('rescans when <html> itself changes, not only <body> and below', async () => {
@@ -198,7 +198,7 @@ describe('<Remediation />', () => {
 
       const badges = Array.from(document.querySelectorAll('.rem-badge'));
       expect(badges.map((b) => b.textContent)).toEqual(['1', '2']);
-      expect(badges[0].getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+      expect(badges[0].getAttribute('aria-label')).toMatch(/^Finding 1: .*Show details$/);
       expect(badges[0].getAttribute('tabindex')).toBe('-1');
       expect(Array.from(container.querySelectorAll('.rem-num')).map((n) => n.textContent)).toEqual(['1', '2']);
       expect(document.querySelector('.rem-pin')).toBeNull();
@@ -296,6 +296,88 @@ describe('<Remediation />', () => {
       expect(document.querySelector('.rem-badge')).not.toBeNull();
       await act(async () => { container.querySelector<HTMLInputElement>('.rem-switch input')!.click(); });
       expect(document.querySelector('.rem-badge')).toBeNull();
+    });
+  });
+
+  describe('grouping identical findings', () => {
+    const withLayout = () =>
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
+      });
+    const mouse = (el: Element, type: 'mouseover' | 'mouseout') =>
+      act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: type === 'mouseout' ? document.body : null })); });
+    const list = (
+      <>
+        <ul>
+          {[1, 2, 3].map((n) => (
+            <li key={n} className="item" style={{ paddingLeft: '17px' }}>item {n}</li>
+          ))}
+        </ul>
+        <p style={{ paddingLeft: '19px' }}>odd one out</p>
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+
+    it('shows identical drift once: one row, one shared number on every member, a count in the header and pill', async () => {
+      const rect = withLayout();
+      const container = await render(list);
+
+      expect(container.querySelectorAll('.rem-row')).toHaveLength(2);
+      expect(Array.from(document.querySelectorAll('.rem-badge')).map((b) => b.textContent)).toEqual(['1', '1', '1', '2']);
+      const text = container.querySelector('[data-remediation-overlay]')!.textContent!;
+      expect(text).toContain('2 findings in 4 elements');
+      expect(container.querySelector('.rem-pill')!.textContent).toBe('2 findings');
+      expect(container.querySelector('.rem-row')!.textContent).toContain('li.item ×3');
+      expect(container.querySelector('.rem-row')!.textContent).toContain('3 elements');
+      rect.mockRestore();
+    });
+
+    it('lights up every member when the row (or any of its numbers) is active', async () => {
+      const rect = withLayout();
+      const container = await render(list);
+      const badges = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+
+      await mouse(container.querySelector('.rem-row')!, 'mouseover');
+      expect(badges.map((b) => b.dataset.active)).toEqual(['true', 'true', 'true', 'false']);
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(3);
+      await mouse(container.querySelector('.rem-row')!, 'mouseout');
+      expect(document.querySelector('.rem-pin')).toBeNull();
+
+      await mouse(badges[1], 'mouseover'); // any member's number activates the whole finding
+      expect(container.querySelectorAll('.rem-row')[0].getAttribute('data-active')).toBe('true');
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(3);
+      rect.mockRestore();
+    });
+
+    it('previews the token on every member and restores each one verbatim', async () => {
+      const container = await render(list);
+      const items = Array.from(container.querySelectorAll<HTMLElement>('li.item'));
+      const before = items.map((el) => el.getAttribute('style'));
+      const row = container.querySelector('.rem-row')!;
+
+      await mouse(row, 'mouseover');
+      expect(items.map((el) => el.style.getPropertyValue('padding-left'))).toEqual(['16px', '16px', '16px']);
+      await mouse(row, 'mouseout');
+      expect(items.map((el) => el.getAttribute('style'))).toEqual(before);
+    });
+
+    it('lists the members on request, and targets a single one when hovered', async () => {
+      const rect = withLayout();
+      const container = await render(list);
+      expect(container.querySelector('.rem-members')).toBeNull();
+
+      await act(async () => { container.querySelector<HTMLElement>('.rem-more-toggle')!.click(); });
+      const members = Array.from(container.querySelectorAll('.rem-member'));
+      expect(members).toHaveLength(3);
+
+      await mouse(members[1], 'mouseover');
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1); // just that element
+      rect.mockRestore();
+    });
+
+    it('does not offer a members list for a finding with a single element', async () => {
+      const container = await render(list);
+      expect(container.querySelectorAll('.rem-more-toggle')).toHaveLength(1); // only the group of three
     });
   });
 

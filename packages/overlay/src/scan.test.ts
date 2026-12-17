@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, afterAll } from 'vitest';
-import { scanDocument, scanElement, fixPrompt, describeElement, driftSignature, OVERLAY_ATTR } from './scan.js';
+import { scanDocument, scanElement, fixPrompt, groupDrifts, describeElement, driftSignature, OVERLAY_ATTR, type Drift } from './scan.js';
 import { tokensFromConfig } from './tokens.js';
 import { createUaDefaults } from './ua-defaults.js';
 
@@ -109,7 +109,7 @@ describe('describeElement / fixPrompt', () => {
   it('builds an agent prompt naming the component and the replacements', () => {
     const host = mount(`<div style="padding-left:17px">x</div>`);
     const element = host.firstElementChild!;
-    const prompt = fixPrompt({ element, label: 'div', component: 'Card', issues: issues(element) });
+    const prompt = fixPrompt(groupDrifts([{ element, label: 'div', component: 'Card', issues: issues(element) }])[0]);
     expect(prompt).toContain('`Card` component');
     expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
   });
@@ -272,5 +272,47 @@ describe('translucent tokens', () => {
     const issue = scanElement(other, translucent, window, ua)[0];
     expect(issue.nearest?.name).toBe('colors.shadow'); // suggests the translucent token, not plain black
     expect(issue.nearest?.value).toBe('rgba(0, 0, 0, 0.1)');
+  });
+});
+
+describe('groupDrifts', () => {
+  const drift = (html: string, component?: string): Drift => {
+    const host = mount(html);
+    const element = host.firstElementChild!;
+    return { element, label: describeElement(element), component, issues: issues(element) };
+  };
+
+  it('merges elements with identical issues into one finding and counts who is affected', () => {
+    const groups = groupDrifts([
+      drift('<li class="item" style="padding-left:17px"></li>', 'Row'),
+      drift('<p style="color:#ff00ff"></p>', 'Card'),
+      drift('<li class="item" style="padding-left:17px"></li>', 'Row'),
+      drift('<li class="item" style="padding-left:17px"></li>', 'Other'),
+    ]);
+    expect(groups).toHaveLength(2); // ordered by first appearance
+    expect(groups[0].drifts).toHaveLength(3);
+    expect(groups[0].affected).toEqual([{ name: 'Row', count: 2 }, { name: 'Other', count: 1 }]);
+    expect(groups[1].drifts).toHaveLength(1);
+  });
+
+  it('does not merge when any value or nearest token differs', () => {
+    const groups = groupDrifts([
+      drift('<div style="padding-left:17px"></div>'),
+      drift('<div style="padding-left:19px"></div>'), // different value
+      drift('<div style="padding-left:17px;color:#ff00ff"></div>'), // extra issue
+    ]);
+    expect(groups).toHaveLength(3);
+  });
+
+  it('labels members by element when there is no component, and writes one prompt for the whole group', () => {
+    const [group] = groupDrifts([
+      drift('<li class="item" style="padding-left:17px"></li>'),
+      drift('<li class="item" style="padding-left:17px"></li>'),
+    ]);
+    expect(group.affected).toEqual([{ name: 'li.item', count: 2 }]);
+    const prompt = fixPrompt(group);
+    expect(prompt).toContain('2 places: `li.item` ×2');
+    expect(prompt).toContain('Apply the same change to each of them');
+    expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
   });
 });
