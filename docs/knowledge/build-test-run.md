@@ -37,8 +37,8 @@ Elements with identical drift are one **finding** (`groupDrifts` in `scan.ts`: s
 nearest token): one panel row ("Card ×5 · 5 elements", members expandable), one shared number on every
 member, one fix prompt, and the hover preview applies to all members. Numbers live in two layers under the panel: a document-anchored one (scrolls natively) and a viewport-fixed one for `fixed`/`sticky` elements (`pinnedFlags`). A finding on many elements numbers the first and shows quiet dots on the rest until active; numbers are kept inside the page (document layer) or window (viewport layer) on all four sides (`clampBadge`), and skipped for elements covered by something else at the centre of their on-screen part (`occludedFlags`: modal backdrop, open menu). The demo's default page is a realistic dashboard (`?page=basics` for the small playground). Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
 matching its panel row, in an `absolute` layer portalled into `<body>` (so the browser scrolls it with the
-page: a `fixed` layer chased by a scroll handler visibly lags; positions are measured relative to the layer's
-own origin). Numbers are drawn only for the visible part of an element (`clip.ts` intersects it with every
+page, so they cannot lag; positions are measured relative to the layer's own origin, and the scroll handler
+only corrects numbers inside nested scroll boxes). Numbers are drawn only for the visible part of an element (`clip.ts` intersects it with every
 clipping ancestor, honouring fixed/absolute containing blocks), so items scrolled out of a list get none. Scroll handlers
 commit with `flushSync` inside the animation frame, so numbers in a nested scroll box update before that frame
 paints (a plain `setState` rendered after the paint, one frame late). Hovering/focusing either turns both amber and outlines only that element
