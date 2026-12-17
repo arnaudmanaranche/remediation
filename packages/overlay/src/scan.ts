@@ -54,13 +54,22 @@ function nearestLength(value: number, tokens: Record<string, number>): Nearest |
   return best && { name: best.name, value: `${best.px}px` };
 }
 
-function checkColor(property: string, value: string, tokens: TokenSet): Issue | null {
+interface ColorToken {
+  name: string;
+  hex: string;
+  rgb: NonNullable<ReturnType<typeof parseColor>>;
+}
+
+/** The token colours, parsed once per scan rather than once per element property. */
+function colorTokens(tokens: TokenSet): ColorToken[] {
+  return Object.entries(tokens.colors)
+    .map(([name, hex]) => ({ name, hex, rgb: parseColor(hex) }))
+    .filter((t): t is ColorToken => t.rgb !== null);
+}
+
+function checkColor(property: string, value: string, entries: ColorToken[]): Issue | null {
   const color = parseColor(value);
   if (!color || color.a === 0) return null; // transparent / unparsable: nothing to compare
-
-  const entries = Object.entries(tokens.colors)
-    .map(([name, hex]) => ({ name, hex, rgb: parseColor(hex) }))
-    .filter((t): t is { name: string; hex: string; rgb: NonNullable<ReturnType<typeof parseColor>> } => t.rgb !== null);
 
   if (entries.length === 0) return null; // no colour tokens (or none we can read): nothing to say
 
@@ -149,7 +158,8 @@ export function scanElement(
   element: Element,
   tokens: TokenSet,
   win: Window = window,
-  defaults?: UaDefaults
+  defaults?: UaDefaults,
+  colors: ColorToken[] = colorTokens(tokens)
 ): Issue[] {
   const style = win.getComputedStyle(element);
   const parent = element.parentElement ? win.getComputedStyle(element.parentElement) : null;
@@ -165,12 +175,12 @@ export function scanElement(
   };
 
   const color = get('color');
-  if (color && (!parent || color !== parent.getPropertyValue('color').trim())) push(checkColor('color', color, tokens));
+  if (color && (!parent || color !== parent.getPropertyValue('color').trim())) push(checkColor('color', color, colors));
 
-  push(checkColor('background-color', get('background-color'), tokens));
+  push(checkColor('background-color', get('background-color'), colors));
 
   const borderWidth = px(get('border-top-width')) ?? 0;
-  if (borderWidth > 0 && get('border-top-style') !== 'none') push(checkColor('border-color', get('border-top-color'), tokens));
+  if (borderWidth > 0 && get('border-top-style') !== 'none') push(checkColor('border-color', get('border-top-color'), colors));
 
   for (const prop of SPACING_PROPS) push(checkLength(prop, get(prop), tokens.spacing));
 
@@ -200,10 +210,11 @@ export function scanDocument(
 ): Drift[] {
   const drifts: Drift[] = [];
   const ownDefaults = defaults ?? createUaDefaults(win.document);
+  const colors = colorTokens(tokens);
 
   for (const element of Array.from(root.querySelectorAll('*'))) {
     if (SKIP_TAGS.has(element.tagName.toUpperCase()) || element.closest(`[${OVERLAY_ATTR}], svg`)) continue;
-    const issues = scanElement(element, tokens, win, ownDefaults);
+    const issues = scanElement(element, tokens, win, ownDefaults, colors);
     if (issues.length > 0) {
       drifts.push({ element, label: describeElement(element), component: componentName(element), issues });
     }
