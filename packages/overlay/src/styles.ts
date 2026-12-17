@@ -147,11 +147,11 @@ export const OVERLAY_CSS = `
 .rem-pill[data-status="drift"] .rem-dot { background: var(--mark); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rem-panel { animation: rem-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
+  .rem-panel { animation: remediation-overlay-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
   .rem-pill, .rem-row, .rem-iconbtn, .rem-copy { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
-  .rem-pin { transition: outline-color 0.18s ease-out, outline-width 0.18s ease-out, background-color 0.18s ease-out; animation: rem-fade 0.22s ease-out; }
+  .rem-pin { transition: outline-color 0.18s ease-out, outline-width 0.18s ease-out, background-color 0.18s ease-out; animation: remediation-overlay-fade 0.22s ease-out; }
   .rem-switch input, .rem-switch input::before { transition: background-color 0.16s, transform 0.16s; }
 }
-@keyframes rem-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rem-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes remediation-overlay-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes remediation-overlay-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 `;
