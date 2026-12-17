@@ -184,7 +184,9 @@ export function scanElement(
   const style = win.getComputedStyle(element);
   const parent = element.parentElement ? win.getComputedStyle(element.parentElement) : null;
   const get = (prop: string) => style.getPropertyValue(prop).trim();
-  const ua = defaults?.get(element.tagName.toLowerCase(), parent ? px(parent.getPropertyValue('font-size')) ?? 16 : 16) ?? null;
+  const tag = element.tagName.toLowerCase();
+  const inputType = tag === 'input' ? (element as HTMLInputElement).type : undefined; // normalised: 'text' when unset
+  const ua = defaults?.get(tag, parent ? px(parent.getPropertyValue('font-size')) ?? 16 : 16, inputType) ?? null;
   const ownFontPx = px(get('font-size')) ?? 16;
   const issues: Issue[] = [];
   // Drop anything that is simply the browser's default for this tag (not author drift).
