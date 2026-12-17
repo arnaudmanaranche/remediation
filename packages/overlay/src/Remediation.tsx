@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactEle
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
+import { growRadius } from './radius.js';
 import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift, type Issue } from './scan.js';
 import { OVERLAY_CSS } from './styles.js';
 import { tokensFromConfig, type TokenSet } from './tokens.js';
@@ -38,8 +39,7 @@ const PIN_GROW = 2; // px the outline sits outside the element
 /** Corner radius of the pin: the element's own, grown by the outline offset so the curves stay concentric. */
 function pinRadius(element: Element, corner: 'TopLeft' | 'TopRight' | 'BottomRight' | 'BottomLeft'): string {
   const value = getComputedStyle(element)[`border${corner}Radius` as 'borderTopLeftRadius'];
-  const px = /^([\d.]+)px$/.exec(value);
-  return px ? `${parseFloat(px[1]) + PIN_GROW}px` : value || '0';
+  return growRadius(value, PIN_GROW);
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
