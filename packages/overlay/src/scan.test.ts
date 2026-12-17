@@ -80,6 +80,7 @@ describe('scanElement', () => {
     expect(props(parent)).toEqual(expect.arrayContaining(['font-size', 'color']));
     // jsdom may or may not inherit; either way the child must not repeat the parent's value
     expect(props(parent.firstElementChild!)).not.toContain('font-size');
+    expect(props(parent.firstElementChild!)).not.toContain('color');
   });
 });
 
