@@ -307,7 +307,12 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       onMouseEnter={() => { setActive({ key: group.key }); setHoverPreview({ group, issue: null }); }}
                       onMouseLeave={() => { setHoverPreview(null); setActive(focusPreview ? { key: focusPreview.group.key } : null); }}
                       onFocus={() => { setActive({ key: group.key }); setFocusPreview({ group, issue: null }); }}
-                      onBlur={() => { setFocusPreview(null); setActive(hoverPreview ? { key: hoverPreview.group.key } : null); }}
+                      onBlur={(event) => {
+                        // Focus moving to another control in the same row is not leaving it.
+                        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                        setFocusPreview(null);
+                        setActive(hoverPreview ? { key: hoverPreview.group.key } : null);
+                      }}
                     >
                       <div className="rem-row-head">
                         <span className="rem-num" aria-hidden="true">{i + 1}</span>
@@ -345,8 +350,15 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                                 <li
                                   key={k}
                                   className="rem-member"
+                                  tabIndex={0} // reachable without a mouse: focus targets the element like hover does
                                   onMouseEnter={() => setActive({ key: group.key, element: drift.element })}
                                   onMouseLeave={() => setActive({ key: group.key })}
+                                  onFocus={(event) => {
+                                    event.stopPropagation(); // the row's own handler would widen the target back to the whole finding
+                                    setActive({ key: group.key, element: drift.element });
+                                    setFocusPreview({ group, issue: null });
+                                  }}
+                                  onBlur={() => setActive({ key: group.key })}
                                 >
                                   <b>{drift.component ?? drift.label}</b>
                                   {drift.component && <span> {drift.label}</span>}
