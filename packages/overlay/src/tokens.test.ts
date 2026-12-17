@@ -67,4 +67,11 @@ describe('tokensFromConfig: one name, several values', () => {
     expect(t.spacing).toEqual({ 'spacing.sm': 8 });
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it('keeps a translucent colour as written instead of flattening it to its opaque hex', () => {
+    const t = tokensFromConfig({ 'rgba(0, 0, 0, 0.1)': 'colors.shadow', '#2563EB': 'colors.primary' });
+    expect(t.colors['colors.shadow']).toBe('rgba(0, 0, 0, 0.1)'); // not '#000000'
+    expect(t.colors['colors.primary']).toBe('#2563eb'); // opaque ones are still normalised
+  });
 });
+

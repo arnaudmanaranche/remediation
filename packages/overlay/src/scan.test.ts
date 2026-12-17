@@ -262,3 +262,15 @@ describe('UA defaults per input type', () => {
     defaults.dispose();
   });
 });
+
+describe('translucent tokens', () => {
+  it('does not flag a colour that is exactly a translucent token, and does flag a different alpha', () => {
+    const translucent = tokensFromConfig({ 'rgba(0, 0, 0, 0.1)': 'colors.shadow' });
+    const host = mount('<div style="background-color:rgba(0, 0, 0, 0.1)">x</div><div style="background-color:rgba(0, 0, 0, 0.5)">y</div>');
+    const [same, other] = Array.from(host.children);
+    expect(scanElement(same, translucent, window, ua)).toEqual([]);
+    const issue = scanElement(other, translucent, window, ua)[0];
+    expect(issue.nearest?.name).toBe('colors.shadow'); // suggests the translucent token, not plain black
+    expect(issue.nearest?.value).toBe('rgba(0, 0, 0, 0.1)');
+  });
+});
