@@ -32,6 +32,15 @@ function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
   return typeof (t as TokenSet).colors === 'object' && typeof (t as TokenSet).spacing === 'object';
 }
 
+const PIN_GROW = 2; // px the outline sits outside the element
+
+/** Corner radius of the pin: the element's own, grown by the outline offset so the curves stay concentric. */
+function pinRadius(element: Element, corner: 'TopLeft' | 'TopRight' | 'BottomRight' | 'BottomLeft'): string {
+  const value = getComputedStyle(element)[`border${corner}Radius` as 'borderTopLeftRadius'];
+  const px = /^([\d.]+)px$/.exec(value);
+  return px ? `${parseFloat(px[1]) + PIN_GROW}px` : value || '0';
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -231,7 +240,16 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                 key={i}
                 className="rem-pin"
                 data-active={active === drift.element}
-                style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
+                style={{
+                  left: r.left - PIN_GROW,
+                  top: r.top - PIN_GROW,
+                  width: r.width + PIN_GROW * 2,
+                  height: r.height + PIN_GROW * 2,
+                  borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
+                  borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
+                  borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
+                  borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
+                }}
               >
                 {active === drift.element && (
                   <button
