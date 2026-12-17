@@ -320,13 +320,27 @@ describe('groupDrifts', () => {
     expect(groups[1].drifts).toHaveLength(1);
   });
 
-  it('does not merge when any value or nearest token differs', () => {
+  it('does not merge when a value differs or there is an extra issue', () => {
     const groups = groupDrifts([
       drift('<div style="padding-left:17px"></div>'),
       drift('<div style="padding-left:19px"></div>'), // different value
       drift('<div style="padding-left:17px;color:#ff00ff"></div>'), // extra issue
     ]);
     expect(groups).toHaveLength(3);
+  });
+
+  it('does not merge findings whose property and value match but whose nearest token differs', () => {
+    // The same drifted value can point at different fixes (e.g. a different token set per theme), and a
+    // group gets ONE fix prompt, so they must stay apart. Only `nearest.name` differs here.
+    const [first] = [drift('<div style="padding-left:17px"></div>')];
+    const [issue] = first.issues;
+    expect(issue.nearest).toBeDefined();
+    const withNearest = (name: string): Drift => {
+      const element = mount('<div style="padding-left:17px"></div>').firstElementChild!;
+      return { element, label: describeElement(element), issues: [{ ...issue, nearest: { ...issue.nearest!, name } }] };
+    };
+    expect(groupDrifts([withNearest('spacing.md'), withNearest('spacing.lg')])).toHaveLength(2);
+    expect(groupDrifts([withNearest('spacing.md'), withNearest('spacing.md')])).toHaveLength(1); // same nearest still merges
   });
 
   it('labels members by element when there is no component, and writes one prompt for the whole group', () => {
