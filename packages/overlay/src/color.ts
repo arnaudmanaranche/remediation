@@ -19,17 +19,23 @@ export function parseColor(input: string): Rgba | null {
     return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
   }
 
-  const fn = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(value);
+  const num = String.raw`(\d+\.?\d*|\.\d+)`;
+  const fn = new RegExp(String.raw`^rgba?\(\s*${num}[\s,]+${num}[\s,]+${num}(?:\s*[,/]\s*${num}(%?))?\s*\)$`).exec(value);
   if (fn) {
-    const alpha = fn[4] === undefined ? 1 : fn[4].endsWith('%') ? parseFloat(fn[4]) / 100 : parseFloat(fn[4]);
-    return { r: Math.round(+fn[1]), g: Math.round(+fn[2]), b: Math.round(+fn[3]), a: alpha };
+    const alpha = fn[4] === undefined ? 1 : fn[5] ? parseFloat(fn[4]) / 100 : parseFloat(fn[4]);
+    return { r: channel(+fn[1]), g: channel(+fn[2]), b: channel(+fn[3]), a: Math.min(1, alpha) };
   }
 
   return null;
 }
 
+/** Clamp to a valid 0-255 integer channel. */
+function channel(n: number): number {
+  return Math.min(255, Math.max(0, Math.round(n)));
+}
+
 export function toHex({ r, g, b }: Rgba): string {
-  return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('');
+  return '#' + [r, g, b].map((n) => channel(n).toString(16).padStart(2, '0')).join('');
 }
 
 /** Euclidean distance in RGB (0 = identical, ~441 = black vs white). Good enough to rank token suggestions. */
