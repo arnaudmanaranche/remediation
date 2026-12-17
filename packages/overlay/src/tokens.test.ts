@@ -46,3 +46,25 @@ describe('tokensFromConfig: rem/em and skipped entries', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 });
+
+describe('tokensFromConfig: one name, several values', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps the first value for a name and warns about the one it ignored', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const t = tokensFromConfig({ '8px': 'spacing.sm', '10px': 'spacing.sm', '#2563eb': 'colors.primary', '#1d4ed8': 'colors.primary' });
+    expect(t.spacing).toEqual({ 'spacing.sm': 8 });
+    expect(t.colors).toEqual({ 'colors.primary': '#2563eb' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('spacing.sm');
+    expect(String(warn.mock.calls[0][0])).toContain('colors.primary');
+  });
+
+  it('does not warn when different spellings give the same value', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const t = tokensFromConfig({ '#fff': 'colors.white', '#ffffff': 'colors.white', '8px': 'spacing.sm', '0.5rem': 'spacing.sm' });
+    expect(t.colors).toEqual({ 'colors.white': '#ffffff' });
+    expect(t.spacing).toEqual({ 'spacing.sm': 8 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
