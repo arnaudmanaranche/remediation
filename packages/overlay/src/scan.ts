@@ -14,8 +14,6 @@ export interface Issue {
   /** The computed value that is not in the token set. */
   value: string;
   nearest?: Nearest;
-  /** Very close to a token (likely a typo / copy-paste drift) rather than a different value. */
-  nearMiss: boolean;
 }
 
 export interface Drift {
@@ -32,10 +30,6 @@ export const OVERLAY_ATTR = 'data-remediation-overlay';
 // <html> and <body> are scanned: the page background and base text colour are where drift often
 // starts. Their browser defaults (body's 8px margin…) are filtered like any element's.
 const SKIP_TAGS = new Set(['HEAD', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT', 'TEMPLATE', 'SVG']);
-/** RGB distance under which an off-token colour is called a near miss. */
-const COLOR_NEAR_MISS = 12;
-/** px difference under which an off-token length is called a near miss. */
-const LENGTH_NEAR_MISS = 2;
 
 // Margins: only vertical ones. Computed `margin-left/right` of `margin: 0 auto` resolves to
 // used pixel values that depend on layout, which would be reported as false drift.
@@ -87,7 +81,6 @@ function checkColor(property: string, value: string, entries: ColorToken[]): Iss
     property,
     value: color.a < 1 ? value : toHex(color),
     nearest: best && { name: best.name, value: best.hex },
-    nearMiss: best !== undefined && best.distance <= COLOR_NEAR_MISS,
   };
 }
 
@@ -102,7 +95,6 @@ function checkLength(property: string, value: string, tokens: Record<string, num
     property,
     value: `${amount}px`,
     nearest,
-    nearMiss: nearest !== undefined && Math.abs(parseFloat(nearest.value) - amount) <= LENGTH_NEAR_MISS,
   };
 }
 
