@@ -571,6 +571,28 @@ describe('<Remediation />', () => {
       expect(pageBadge!.style.top).toBe('2px');
       rect.mockRestore();
     });
+
+    // A sticky element scrolls with the page until it sticks, then stays: it needs the viewport layer too, and so
+    // does anything inside a sticky/fixed bar (the ancestor decides, not the element itself).
+    it.each([
+      ['a sticky element', <div key="s" style={{ position: 'sticky', top: 0, paddingLeft: '17px' }}>bar</div>],
+      ['a child of a sticky bar', <header key="h" style={{ position: 'sticky', top: 0 }}><span style={{ paddingLeft: '17px' }}>title</span></header>],
+      ['a child of a fixed bar', <header key="f" style={{ position: 'fixed', top: 0 }}><span style={{ paddingLeft: '17px' }}>title</span></header>],
+    ])('draws the number for %s in the viewport layer, not the document layer', async (_name, pinned) => {
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 40, y: 40, left: 40, top: 40, right: 140, bottom: 70, width: 100, height: 30, toJSON: () => ({}),
+      });
+      await render(
+        <>
+          {pinned}
+          <Remediation tokens={tokens} />
+        </>
+      );
+      expect(document.querySelectorAll('.rem-pinlayer .rem-badge')).toHaveLength(1);
+      expect(document.querySelectorAll('.rem-layer .rem-badge')).toHaveLength(0);
+      expect(document.querySelector<HTMLElement>('.rem-pinlayer .rem-badge')!.style.position).toBe('fixed');
+      rect.mockRestore();
+    });
   });
 
   describe('previewing a fix on the page', () => {
