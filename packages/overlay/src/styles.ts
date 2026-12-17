@@ -73,7 +73,7 @@ export const OVERLAY_CSS = `
 /* Every drift gets a small number on the page, the same number as its row in the panel. Only the
    active one (hovered/focused, on the page or in the panel) turns amber and shows its extent: a soft
    outline 2px off the element, copying its corner radii (set inline). */
-.rem-pin { position: fixed; outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
+.rem-pin { position: absolute; outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
 .rem-badge, .rem-num {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   display: flex; align-items: center; justify-content: center;
@@ -82,12 +82,13 @@ export const OVERLAY_CSS = `
 /* The badge looks 18px but its hit area is 24px (the minimum for a control): grow it invisibly. */
 .rem-badge::after { content: ""; position: absolute; inset: -3px; }
 .rem-badge {
-  position: fixed; pointer-events: auto;
+  position: absolute; pointer-events: auto;
   background: var(--label); color: var(--bg-solid); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 .rem-badge[data-active="true"], .rem-row[data-active="true"] .rem-num { background: var(--mark); color: #1d1d1f; }
 
 /* Dock: panel + pill */
+.rem-layer.rem-root { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; }
 .rem-dock { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); pointer-events: none; }
 .rem-panel, .rem-pill {
   pointer-events: auto; background: var(--panel-bg);
