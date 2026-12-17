@@ -161,7 +161,8 @@ export function pinnedFlags(elements: Element[], win: Window = window): boolean[
  * dropdown, a sticky bar sliding over them), so the overlay doesn't draw a number for something
  * you can't see. Asks the browser what is topmost there, ignoring the overlay's own elements.
  * Related elements (the element itself, a descendant, or an ancestor) don't count as covering.
- * A point outside the viewport can't be tested, so it counts as uncovered.
+ * The point tested is the centre of the part of the box inside the viewport, so an element
+ * straddling the screen edge is still checked; one entirely off-screen counts as uncovered.
  */
 export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignoreSelector: string, win: Window = window): boolean[] {
   const doc = win.document;
@@ -172,9 +173,13 @@ export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignore
   return elements.map((el, i) => {
     const box = boxes[i];
     if (!box) return false;
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    if (x < 0 || y < 0 || x >= width || y >= height) return false;
+    const x0 = Math.max(box.left, 0);
+    const y0 = Math.max(box.top, 0);
+    const x1 = Math.min(box.left + box.width, width);
+    const y1 = Math.min(box.top + box.height, height);
+    if (x1 <= x0 || y1 <= y0) return false;
+    const x = (x0 + x1) / 2;
+    const y = (y0 + y1) / 2;
     const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector));
     return !!top && top !== el && !el.contains(top) && !top.contains(el);
   });

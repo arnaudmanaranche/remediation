@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { badgeWidth, placeBadges, type Box, type Position } from './badges.js';
 import { occludedFlags, pinnedFlags, visibleBoxes } from './clip.js';
@@ -159,7 +159,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     let raf = 0;
     const reposition = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setFrame((n) => n + 1));
+      // Scroll events fire just before animation frames, so this callback still runs before the
+      // frame paints. flushSync commits the new positions in that same frame: a plain setState
+      // would be rendered after the paint, leaving numbers one frame behind a scrolling box.
+      raf = requestAnimationFrame(() => flushSync(() => setFrame((n) => n + 1)));
     };
     window.addEventListener('resize', schedule);
     window.addEventListener('resize', reposition);
