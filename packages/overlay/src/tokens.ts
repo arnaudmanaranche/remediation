@@ -49,7 +49,8 @@ export function tokensFromConfig(map: Record<string, string>): TokenSet {
   for (const [value, name] of Object.entries(map)) {
     const color = parseColor(value);
     if (color) {
-      assign(tokens.colors, name, toHex(color), value);
+      // `toHex` drops alpha, which would turn `rgba(0,0,0,0.1)` into plain black: keep a translucent value as written.
+      assign(tokens.colors, name, color.a === 1 ? toHex(color) : value.trim(), value);
       continue;
     }
 
