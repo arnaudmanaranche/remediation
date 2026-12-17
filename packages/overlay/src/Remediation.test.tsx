@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { Remediation } from './Remediation.js';
+import { IssueRow, Remediation } from './Remediation.js';
 import { tokensFromConfig } from './tokens.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -286,5 +286,38 @@ describe('<Remediation />', () => {
     vi.stubEnv('PROD', true);
     const container = await render(<Remediation tokens={tokens} />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('<IssueRow />', () => {
+  const withToken = { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' } };
+  const withoutToken = { property: 'padding-left', value: '17px' };
+
+  async function renderRow(issue: typeof withToken | typeof withoutToken, onPreview: (i: unknown) => void) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push(root);
+    await act(async () => root.render(<ul><IssueRow issue={issue} onPreview={onPreview} /></ul>));
+    return container.querySelector('li')!;
+  }
+  const fire = (el: Element, type: 'mouseover' | 'mouseout') =>
+    act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: type === 'mouseout' ? document.body : null })); });
+
+  it('previews on hover when there is a suggested token', async () => {
+    const onPreview = vi.fn();
+    const li = await renderRow(withToken, onPreview);
+    await fire(li, 'mouseover');
+    expect(onPreview).toHaveBeenLastCalledWith(withToken);
+    await fire(li, 'mouseout');
+    expect(onPreview).toHaveBeenLastCalledWith(null);
+  });
+
+  it('claims no preview, and cannot end the row\'s own, when there is no suggested token', async () => {
+    const onPreview = vi.fn();
+    const li = await renderRow(withoutToken, onPreview);
+    await fire(li, 'mouseover');
+    await fire(li, 'mouseout');
+    expect(onPreview).not.toHaveBeenCalled();
   });
 });
