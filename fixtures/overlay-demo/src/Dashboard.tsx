@@ -12,6 +12,19 @@ const orders = [
   { id: 'A-1035', customer: 'Ken Thompson', status: 'paid', amount: '$43.10', date: 'Dec 11' },
 ] as const;
 
+const refunds = [
+  { id: 'R-310', order: 'A-1039', customer: 'Linus Torvalds', reason: 'Duplicate charge', amount: '$2,100.00', date: 'Dec 13' },
+  { id: 'R-309', order: 'A-1031', customer: 'Radia Perlman', reason: 'Item not received', amount: '$129.00', date: 'Dec 12' },
+  { id: 'R-308', order: 'A-1026', customer: 'Donald Knuth', reason: 'Changed my mind', amount: '$48.40', date: 'Dec 10' },
+] as const;
+
+const payouts = [
+  { id: 'P-88', status: 'pending', amount: '$12,480.00', arrives: 'Dec 17' },
+  { id: 'P-87', status: 'paid', amount: '$9,310.20', arrives: 'Dec 12' },
+  { id: 'P-86', status: 'paid', amount: '$11,052.75', arrives: 'Dec 5' },
+  { id: 'P-85', status: 'failed', amount: '$7,904.00', arrives: 'Nov 28' },
+] as const;
+
 function Kpi({ label, value, delta, down }: { label: string; value: string; delta: string; down?: boolean }) {
   return (
     <div className={`kpi${down ? ' down' : ''}`}>
@@ -173,27 +186,67 @@ export function Dashboard() {
           <section className="card">
             <div className="tabs" role="tablist">
               {['orders', 'refunds', 'payouts'].map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+                <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="records-panel" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
                   {t[0].toUpperCase() + t.slice(1)}
                 </button>
               ))}
             </div>
-            <div className="scroll">
+            <div className="scroll" role="tabpanel" id="records-panel" aria-labelledby={`tab-${tab}`}>
               <table>
-                <thead>
-                  <tr><th>Order</th><th>Customer</th><th>Status</th><th className="num">Amount</th><th>Date</th></tr>
-                </thead>
-                <tbody>
-                  {orders.map((o) => (
-                    <tr key={o.id}>
-                      <td>{o.id}</td>
-                      <td>{o.customer}</td>
-                      <td><Badge status={o.status} /></td>
-                      <td className="num">{o.amount}</td>
-                      <td>{o.date}</td>
-                    </tr>
-                  ))}
-                </tbody>
+                {tab === 'orders' && (
+                  <>
+                    <thead>
+                      <tr><th>Order</th><th>Customer</th><th>Status</th><th className="num">Amount</th><th>Date</th></tr>
+                    </thead>
+                    <tbody>
+                      {orders.map((o) => (
+                        <tr key={o.id}>
+                          <td>{o.id}</td>
+                          <td>{o.customer}</td>
+                          <td><Badge status={o.status} /></td>
+                          <td className="num">{o.amount}</td>
+                          <td>{o.date}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </>
+                )}
+                {tab === 'refunds' && (
+                  <>
+                    <thead>
+                      <tr><th>Refund</th><th>Order</th><th>Customer</th><th>Reason</th><th className="num">Amount</th><th>Date</th></tr>
+                    </thead>
+                    <tbody>
+                      {refunds.map((r) => (
+                        <tr key={r.id}>
+                          <td>{r.id}</td>
+                          <td>{r.order}</td>
+                          <td>{r.customer}</td>
+                          <td>{r.reason}</td>
+                          <td className="num">{r.amount}</td>
+                          <td>{r.date}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </>
+                )}
+                {tab === 'payouts' && (
+                  <>
+                    <thead>
+                      <tr><th>Payout</th><th>Status</th><th className="num">Amount</th><th>Arrives</th></tr>
+                    </thead>
+                    <tbody>
+                      {payouts.map((p) => (
+                        <tr key={p.id}>
+                          <td>{p.id}</td>
+                          <td><Badge status={p.status} /></td>
+                          <td className="num">{p.amount}</td>
+                          <td>{p.arrives}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </>
+                )}
               </table>
             </div>
           </section>
