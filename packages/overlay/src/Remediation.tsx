@@ -236,9 +236,12 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   }, [open]);
 
   const origin = layerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  // Measuring needs a browser (`window`, layout), so it waits for the client mount: the server render
+  // and the first client render draw no numbers.
+  const measuring = mounted && showPins;
   // Only what is actually on screen: an item scrolled out of a list/overflow box gets no number.
-  const visible = showPins ? visibleBoxes(drifts.map((d) => d.element)) : [];
-  const badgePositions = showPins
+  const visible = measuring ? visibleBoxes(drifts.map((d) => d.element)) : [];
+  const badgePositions = measuring
     ? placeBadges(drifts.map((d, i) => (d.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)))
     : [];
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
@@ -343,7 +346,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
           // measured relative to this layer's own origin, so it works wherever <body> sits. The scroll
           // handler only has to correct nested scroll containers and fixed elements.
           <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
-          {showPins &&
+          {measuring &&
             drifts.map((drift, i) => {
               const pos = badgePositions[i];
               if (!pos) return null;
