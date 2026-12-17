@@ -230,6 +230,25 @@ describe('<Remediation />', () => {
       expect(button.getAttribute('style')).toBe(before);
     });
 
+    it('keeps an inline-style update the app makes while the preview is showing', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const button = container.querySelector<HTMLElement>('#b')!;
+      const row = container.querySelector('.rem-row')!;
+
+      await hover(row);
+      expect(button.style.getPropertyValue('padding-left')).toBe('16px'); // previewing
+      button.style.marginTop = '5px'; // the app updates the element meanwhile (animation, drag…)
+      await leave(row);
+
+      expect(button.style.getPropertyValue('padding-left')).toBe('17px'); // the preview is gone
+      expect(button.style.marginTop).toBe('5px'); // the app's change was not reverted
+    });
+
     it('previews only the hovered line, and removes a style attribute that did not exist', async () => {
       // Drift comes from a stylesheet rule, so the element has no inline style attribute at all.
       const sheet = document.createElement('style');

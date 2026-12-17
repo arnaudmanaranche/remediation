@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
+import { restoreStyle } from './preview-style.js';
 import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift, type Issue } from './scan.js';
 import { OVERLAY_CSS } from './styles.js';
 import { tokensFromConfig, type TokenSet } from './tokens.js';
@@ -142,11 +143,11 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     const original = element.getAttribute('style');
     previewing.current = true;
     for (const issue of fixes) element.style.setProperty(issue.property, issue.nearest!.value, 'important');
+    const applied = element.getAttribute('style');
     setFrame((n) => n + 1); // layout may have moved: re-measure the outlines
 
     return () => {
-      if (original === null) element.removeAttribute('style');
-      else element.setAttribute('style', original);
+      restoreStyle(element, original, applied); // the original, plus anything the app changed meanwhile
       previewing.current = false;
       setFrame((n) => n + 1);
       if (missedChange.current) {
