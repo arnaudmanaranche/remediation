@@ -25,7 +25,15 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
         maxWidth: 520, // layout: not a token property
       }}
     >
-      <h2 style={{ margin: 0, marginBottom: 16, fontSize: 24 }}>{title}</h2>
+      <h2
+        style={{
+          margin: 0,
+          marginBottom: 16, // ok: spacing.md
+          fontSize: 24, // ok: typography.lg
+        }}
+      >
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -61,7 +69,7 @@ function BuyButton({ children }: { children: ReactNode }) {
         border: 'none',
         borderRadius: 6, // drift: between radius.sm (4) and radius.md (8)
         padding: '10px 20px', // drift: not on the spacing scale
-        fontSize: 14,
+        fontSize: 14, // ok: typography.sm
         cursor: 'pointer',
       }}
     >
@@ -78,8 +86,8 @@ function Badge({ children }: { children: ReactNode }) {
         display: 'inline-block',
         background: '#ff7a00', // drift: not in the palette at all
         color: '#ffffff',
-        borderRadius: 4,
-        padding: '4px 8px',
+        borderRadius: 4, // ok: radius.sm
+        padding: '4px 8px', // ok: spacing.xs / spacing.sm
         fontSize: 13, // drift: typography.sm is 14
       }}
     >
