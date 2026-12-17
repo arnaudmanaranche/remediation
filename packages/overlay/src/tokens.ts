@@ -2,7 +2,7 @@ import { parseColor, toHex } from './color.js';
 
 /** The design tokens the overlay compares rendered styles against. */
 export interface TokenSet {
-  /** token name -> `#rrggbb` */
+  /** token name -> `#rrggbb` for an opaque colour; a translucent one keeps its written `rgba()` / `hsl()` form (hex cannot hold alpha) */
   colors: Record<string, string>;
   /** token name -> px (padding, margin, gap) */
   spacing: Record<string, number>;
