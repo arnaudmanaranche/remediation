@@ -19,4 +19,11 @@ describe('overlay palette', () => {
     expect(panels).toHaveLength(tracks.length);
     tracks.forEach((track, i) => expect(contrast(track, panels[i])).toBeGreaterThanOrEqual(3));
   });
+
+  it('gives the 18px page badge a 24px hit area', () => {
+    const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
+    expect(rule).not.toBeNull();
+    const badgeSize = Number(/\.rem-badge \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
+  });
 });
