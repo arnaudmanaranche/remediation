@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, afterAll } from 'vitest';
-import { scanDocument, scanElement, fixPrompt, describeElement, OVERLAY_ATTR } from './scan.js';
+import { scanDocument, scanElement, fixPrompt, describeElement, driftSignature, OVERLAY_ATTR } from './scan.js';
 import { tokensFromConfig } from './tokens.js';
 import { createUaDefaults } from './ua-defaults.js';
 
@@ -202,5 +202,26 @@ describe('component names from the React fiber', () => {
 
   it('prefers a displayName', () => {
     expect(nameOf({ $$typeof: Symbol.for('react.forward_ref'), render: renderFn, displayName: 'Fancy' })).toBe('Fancy');
+  });
+});
+
+describe('driftSignature', () => {
+  it('is stable for an unchanged page', () => {
+    mount(`<p style="padding:17px">x</p>`);
+    expect(driftSignature(scanDocument(tokens))).toBe(driftSignature(scanDocument(tokens)));
+  });
+
+  it('changes when the same drift moves to a replaced element', () => {
+    const host = mount(`<p style="padding:17px">x</p>`);
+    const before = driftSignature(scanDocument(tokens));
+    host.innerHTML = `<p style="padding:17px">x</p>`; // new element, identical drift
+    expect(driftSignature(scanDocument(tokens))).not.toBe(before);
+  });
+
+  it('changes when the suggested token changes', () => {
+    mount(`<p style="padding:17px">x</p>`);
+    const a = driftSignature(scanDocument(tokensFromConfig({ '16px': 'spacing.md' })));
+    const b = driftSignature(scanDocument(tokensFromConfig({ '18px': 'spacing.alt' })));
+    expect(a).not.toBe(b);
   });
 });

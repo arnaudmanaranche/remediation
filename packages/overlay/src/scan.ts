@@ -251,9 +251,26 @@ export function scanDocument(
   return drifts;
 }
 
-/** Stable signature of a scan, to avoid re-rendering when nothing changed. */
+const elementIds = new WeakMap<Element, number>();
+let nextElementId = 1;
+function elementId(element: Element): number {
+  let id = elementIds.get(element);
+  if (id === undefined) elementIds.set(element, (id = nextElementId++));
+  return id;
+}
+
+/**
+ * Stable signature of a scan, to avoid re-rendering when nothing changed. It includes which
+ * element each finding is on and which token is suggested, so replaced DOM (same drift on a new
+ * element) or a changed token set is not mistaken for "nothing changed" and left showing stale
+ * elements or suggestions.
+ */
 export function driftSignature(drifts: Drift[]): string {
-  return drifts.map((d) => d.issues.map((i) => `${i.property}=${i.value}`).join(',')).join('|') + `#${drifts.length}`;
+  return (
+    drifts
+      .map((d) => `${elementId(d.element)}:` + d.issues.map((i) => `${i.property}=${i.value}>${i.nearest?.name ?? ''}=${i.nearest?.value ?? ''}`).join(','))
+      .join('|') + `#${drifts.length}`
+  );
 }
 
 /** A prompt a developer can paste into a coding agent. */
