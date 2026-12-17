@@ -63,10 +63,12 @@ describe('visibleBoxes', () => {
   it('intersects every clipping ancestor', () => {
     const host = mount('<div id="outer" style="overflow:hidden"><div id="inner" style="overflow:auto"><i id="x"></i></div></div>');
     const [outer, inner, x] = ['#outer', '#inner', '#x'].map((s) => host.querySelector(s)!);
-    place(outer, { left: 0, top: 0, width: 100, height: 100 }, { w: 100, h: 100 });
-    place(inner, { left: 0, top: 50, width: 100, height: 200 }, { w: 100, h: 200 }); // sticks out the bottom of outer
-    place(x, { left: 0, top: 90, width: 100, height: 100 });
-    expect(visibleBoxes([x])[0]).toEqual({ left: 0, top: 90, width: 100, height: 10 });
+    // x is 150x100 at (0,20). Each ancestor trims a different edge, so skipping either one changes the result:
+    place(outer, { left: 0, top: 0, width: 100, height: 100 }, { w: 100, h: 100 }); // trims the right (to 100) and bottom (to 100)
+    place(inner, { left: 30, top: 0, width: 200, height: 60 }, { w: 200, h: 60 }); // trims the left (to 30) and bottom (to 60)
+    place(x, { left: 0, top: 20, width: 150, height: 100 });
+    // left 30 (inner), right 100 (outer), bottom 60 (inner, tighter than outer's 100)
+    expect(visibleBoxes([x])[0]).toEqual({ left: 30, top: 20, width: 70, height: 40 });
   });
 
   it('is not clipped by ancestors when position:fixed', () => {
