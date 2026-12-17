@@ -4,6 +4,29 @@ interface Info {
   /** The ancestor's visible (padding-box, scrollbar-excluded) area, when it clips its contents. */
   clip: Box | null;
   position: string;
+  /**
+   * Makes this element the containing block for `fixed` (and `absolute`) descendants even though it
+   * is not positioned: a transform, perspective or filter, `will-change` of those, layout/paint
+   * containment, or a size container.
+   */
+  boxForming: boolean;
+}
+
+const NONE = new Set(['', 'none', 'normal', 'auto']);
+function formsContainingBlock(style: CSSStyleDeclaration): boolean {
+  const set = (value: string | undefined) => !NONE.has((value ?? '').trim());
+  return (
+    set(style.transform) ||
+    set(style.perspective) ||
+    set(style.filter) ||
+    set(style.getPropertyValue('backdrop-filter')) ||
+    set(style.getPropertyValue('translate')) ||
+    set(style.getPropertyValue('rotate')) ||
+    set(style.getPropertyValue('scale')) ||
+    /\b(transform|perspective|filter)\b/.test(style.getPropertyValue('will-change')) ||
+    /\b(layout|paint|strict|content)\b/.test(style.getPropertyValue('contain')) ||
+    /\b(size|inline-size)\b/.test(style.getPropertyValue('container-type'))
+  );
 }
 
 function intersect(a: Box, b: Box): Box | null {
@@ -19,8 +42,9 @@ function intersect(a: Box, b: Box): Box | null {
  * that clips it (scroll containers and `overflow: hidden`). `null` when none of it is visible, so
  * the overlay doesn't put a number over unrelated content for an item scrolled out of a list.
  *
- * Containing-block rules are respected: a `fixed` element is not clipped by ancestors, and an
- * `absolute` one only by its containing block and beyond. Ancestor styles/boxes are read once per
+ * Containing-block rules are respected: a `fixed` element is clipped only by an ancestor that is
+ * its containing block (a transformed or filtered one) and beyond, and an `absolute` one only by
+ * its containing block (positioned, or transformed/filtered) and beyond. Ancestor styles/boxes are read once per
  * call, since many elements share the same ancestors.
  */
 export function visibleBoxes(elements: Element[], win: Window = window): (Box | null)[] {
@@ -37,7 +61,7 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
       const r = el.getBoundingClientRect();
       clip = { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
     }
-    cached = { clip, position: style.position };
+    cached = { clip, position: style.position, boxForming: formsContainingBlock(style) };
     cache.set(el, cached);
     return cached;
   };
@@ -48,15 +72,20 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
     if (r.width === 0 && r.height === 0) return null;
     let box: Box = { left: r.left, top: r.top, width: r.width, height: r.height };
 
-    const own = info(el);
-    if (own.position === 'fixed') return box;
-    let escaping = own.position === 'absolute'; // skips ancestors until its containing block
+    // An out-of-flow element is not clipped by the ancestors between it and its containing block.
+    // `escaping` is on while we are still above no containing block; which ancestors count depends on
+    // the kind: positioned, transformed... for `absolute`, only transformed... for `fixed` (else the viewport).
+    let kind: 'absolute' | 'fixed' | null = null;
+    const startKind = info(el).position;
+    if (startKind === 'fixed' || startKind === 'absolute') kind = startKind;
+    let escaping = kind !== null;
+    const isContainingBlock = (pi: Info) => (kind === 'fixed' ? pi.boxForming : pi.position !== 'static' || pi.boxForming);
 
     // The body's overflow usually propagates to the viewport, so it is not treated as a clip.
     for (let p = el.parentElement; p && p !== doc.body && p !== doc.documentElement; p = p.parentElement) {
       const pi = info(p);
       if (escaping) {
-        if (pi.position === 'static') continue;
+        if (!isContainingBlock(pi)) continue;
         escaping = false;
       }
       if (pi.clip) {
@@ -64,8 +93,11 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
         if (!next) return null;
         box = next;
       }
-      if (pi.position === 'fixed') break;
-      escaping = pi.position === 'absolute';
+      // This ancestor may itself be out of flow: its containing block decides what clips *it*, and so us.
+      if (pi.position === 'fixed' || pi.position === 'absolute') {
+        kind = pi.position;
+        escaping = true;
+      }
     }
     return box;
   });

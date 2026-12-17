@@ -94,4 +94,30 @@ describe('visibleBoxes', () => {
     place(x, { left: 5, top: 5, width: 10, height: 10 });
     expect(visibleBoxes([x])[0]).toEqual({ left: 5, top: 5, width: 10, height: 10 });
   });
+
+  describe('containing blocks that are not positioned', () => {
+    // A scroll box 100x100 at (0,100) wrapping `item`, which is placed well outside it.
+    const boxWith = (boxStyle: string, itemStyle: string) => {
+      const host = mount(`<div id="box" style="overflow:hidden;${boxStyle}"><div id="item" style="${itemStyle}"></div></div>`);
+      const box = host.querySelector('#box')!;
+      const item = host.querySelector('#item')!;
+      place(box, { left: 0, top: 100, width: 100, height: 100 }, { w: 100, h: 100 });
+      place(item, { left: 0, top: 500, width: 20, height: 20 });
+      return item;
+    };
+
+    it('fixed: is clipped by a transformed ancestor, which is its containing block, but not by an ordinary one', () => {
+      expect(visibleBoxes([boxWith('', 'position:fixed')])[0]).not.toBeNull();
+      document.body.innerHTML = '';
+      expect(visibleBoxes([boxWith('transform:translateZ(0)', 'position:fixed')])[0]).toBeNull();
+    });
+
+    it.each([
+      ['transform', 'transform:translateZ(0)'],
+      ['perspective', 'perspective:100px'],
+      ['filter', 'filter:blur(0)'],
+    ])('absolute: a %s ancestor is its containing block even when static, so it clips', (_name, boxStyle) => {
+      expect(visibleBoxes([boxWith(boxStyle, 'position:absolute')])[0]).toBeNull();
+    });
+  });
 });
