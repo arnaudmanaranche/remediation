@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
-import { placeBadges } from './badges.js';
+import { placeBadges, type Box } from './badges.js';
+import { visibleBoxes } from './clip.js';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
@@ -45,7 +46,7 @@ function pinRadius(element: Element, corner: 'TopLeft' | 'TopRight' | 'BottomRig
 }
 
 /** A viewport rect expressed in the page layer's coordinates. */
-function toLayer(r: DOMRect, origin: { left: number; top: number }) {
+function toLayer(r: Box, origin: { left: number; top: number }): Box {
   return { left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height };
 }
 
@@ -218,8 +219,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   }, [open]);
 
   const origin = layerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  // Only what is actually on screen: an item scrolled out of a list/overflow box gets no number.
+  const visible = showPins ? visibleBoxes(drifts.map((d) => d.element)) : [];
   const badgePositions = showPins
-    ? placeBadges(drifts.map((d) => (d.element.isConnected ? toLayer(d.element.getBoundingClientRect(), origin) : null)))
+    ? placeBadges(drifts.map((d, i) => (d.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)))
     : [];
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
   const status = total === 0 ? 'clean' : 'drift';
@@ -328,7 +331,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
               const pos = badgePositions[i];
               if (!pos) return null;
               const isActive = active === drift.element;
-              const r = toLayer(drift.element.getBoundingClientRect(), origin);
+              const r = toLayer(visible[i]!, origin);
+            const natural = drift.element.getBoundingClientRect();
+            // Where a scroll box cuts the element off, the outline's rounded corners would be wrong.
+            const clipped = Math.abs(r.width - natural.width) > 0.5 || Math.abs(r.height - natural.height) > 0.5;
               return (
                 <Fragment key={i}>
                   {isActive && (
@@ -339,10 +345,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                         top: r.top - PIN_GROW,
                         width: r.width + PIN_GROW * 2,
                         height: r.height + PIN_GROW * 2,
-                        borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
-                        borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
-                        borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
-                        borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
+                        borderTopLeftRadius: clipped ? 0 : pinRadius(drift.element, 'TopLeft'),
+                        borderTopRightRadius: clipped ? 0 : pinRadius(drift.element, 'TopRight'),
+                        borderBottomRightRadius: clipped ? 0 : pinRadius(drift.element, 'BottomRight'),
+                        borderBottomLeftRadius: clipped ? 0 : pinRadius(drift.element, 'BottomLeft'),
                       }}
                     />
                   )}

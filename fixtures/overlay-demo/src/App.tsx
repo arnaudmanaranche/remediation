@@ -120,6 +120,17 @@ export function App() {
           <Badge>New</Badge>
         </div>
       </Card>
+
+      {/* A scrollable box inside the page: the overlay cannot rely on the document scrolling for these. */}
+      <Card title="Scrollable list">
+        <ul id="demo-list" style={{ margin: 0, padding: 0, listStyle: 'none', height: 160, overflow: 'auto', border: '1px solid #e4e4e7' }}>
+          {Array.from({ length: 10 }, (_, i) => (
+            <li key={i} style={{ height: 40, marginTop: i % 2 ? 13 /* drift: no 13px token */ : 8, paddingLeft: 16 }}>
+              Item {i + 1}
+            </li>
+          ))}
+        </ul>
+      </Card>
     </main>
   );
 }

@@ -36,7 +36,9 @@ Quiet by design (Operate-mode tool): colour appears only where something is wron
 Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
 matching its panel row, in an `absolute` layer portalled into `<body>` (so the browser scrolls it with the
 page: a `fixed` layer chased by a scroll handler visibly lags; positions are measured relative to the layer's
-own origin); hovering/focusing either turns both amber and outlines only that element
+own origin). Numbers are drawn only for the visible part of an element (`clip.ts` intersects it with every
+clipping ancestor, honouring fixed/absolute containing blocks), so items scrolled out of a list get none. Known
+limit: inside a nested scroll box a number can lag the box's scrolling by about a frame; hovering/focusing either turns both amber and outlines only that element
 (2px off, copying its corner radii). Row actions reveal on hover/focus. Hovering a row, or keyboard focus on its controls, **previews** every suggested
 token on the real element; hovering one line previews just that one (lines are not focusable, so
 keyboard users preview the whole row). The preview is inline `!important`; afterwards the `style`
