@@ -6,7 +6,7 @@ import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
 import { growRadius } from './radius.js';
-import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift, type Issue } from './scan.js';
+import { driftSignature, fixPrompt, groupDrifts, OVERLAY_ATTR, scanDocument, type Drift, type Group, type Issue } from './scan.js';
 import { OVERLAY_CSS } from './styles.js';
 import { tokensFromConfig, type TokenSet } from './tokens.js';
 import { createUaDefaults } from './ua-defaults.js';
@@ -30,8 +30,10 @@ const RESCAN_MS = 250;
 const COPY_FEEDBACK_MS = 1600;
 
 type CopyState = { index: number; status: 'done' | 'failed' } | null;
-/** What is being previewed on the page: all of a drift's fixes, or one issue's. */
-type Preview = { drift: Drift; issue: Issue | null } | null;
+/** The finding being pointed at, optionally narrowed to one of its members. */
+type Active = { key: string; element?: Element } | null;
+/** What is being previewed on the page: all of a finding's fixes, or one issue's; applied to every member. */
+type Preview = { group: Group; issue: Issue | null } | null;
 
 function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
   return typeof (t as TokenSet).colors === 'object' && typeof (t as TokenSet).spacing === 'object';
@@ -56,8 +58,8 @@ function toLayer(r: Box, origin: { left: number; top: number }): Box {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Dev-only drift overlay: outlines elements whose rendered style isn't a design token
- * and lists them (with the nearest token) in a panel. Renders nothing in production.
+ * Dev-only drift overlay: numbers the elements whose rendered style isn't a design token and
+ * lists the findings (with the nearest token) in a panel. Renders nothing in production.
  */
 export function Remediation(props: RemediationProps): ReactElement | null {
   if (isProduction()) return null;
@@ -69,7 +71,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [drifts, setDrifts] = useState<Drift[]>([]);
   const [open, setOpen] = useState(defaultOpen);
   const [showPins, setShowPins] = useState(true);
-  const [active, setActive] = useState<Element | null>(null);
+  const [active, setActive] = useState<Active>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [copy, setCopy] = useState<CopyState>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
@@ -97,6 +100,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const previewing = useRef(false); // a preview is rewriting inline styles: don't rescan the result
   const missedChange = useRef(false); // the app changed while previewing: rescan afterwards
   const afterPreview = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // that rescan's timer
+
+  const groups = useMemo(() => groupDrifts(drifts), [drifts]);
 
   useEffect(() => {
     setMounted(true);
@@ -174,24 +179,27 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     };
   }, [rescan]);
 
-  // Preview: apply the suggested token values to the real element while a row/line is hovered or
-  // focused, and restore its `style` attribute verbatim when that ends. Snapshotting the whole
-  // attribute is deliberate: removing a shorthand such as `border-color` would also drop the
-  // element's own longhands.
+  // Preview: apply the suggested token values to every member of the finding while a row/line is
+  // hovered or focused, and restore each element's `style` attribute verbatim when that ends.
+  // Snapshotting the whole attribute is deliberate: removing a shorthand such as `border-color`
+  // would also drop the element's own longhands.
   useEffect(() => {
     if (!preview) return;
-    const element = preview.drift.element as HTMLElement;
-    const fixes = (preview.issue ? [preview.issue] : preview.drift.issues).filter((i) => i.nearest);
-    if (!element.isConnected || !element.style || fixes.length === 0) return;
+    const fixes = (preview.issue ? [preview.issue] : preview.group.issues).filter((i) => i.nearest);
+    const elements = preview.group.drifts.map((d) => d.element as HTMLElement).filter((el) => el.isConnected && el.style);
+    if (elements.length === 0 || fixes.length === 0) return;
 
-    const original = element.getAttribute('style');
+    const originals = elements.map((el) => [el, el.getAttribute('style')] as const);
     previewing.current = true;
-    for (const issue of fixes) element.style.setProperty(issue.property, issue.nearest!.value, 'important');
-    const applied = element.getAttribute('style');
+    for (const el of elements) {
+      for (const issue of fixes) el.style.setProperty(issue.property, issue.nearest!.value, 'important');
+    }
+    const applied = elements.map((el) => el.getAttribute('style')); // each member's attribute as the preview left it
     setFrame((n) => n + 1); // layout may have moved: re-measure the outlines
 
     return () => {
-      restoreStyle(element, original, applied); // the original, plus anything the app changed meanwhile
+      // each member: its original style, plus anything the app changed in the meantime
+      originals.forEach(([el, original], i) => restoreStyle(el, original, applied[i]));
       previewing.current = false;
       setFrame((n) => n + 1);
       if (missedChange.current) {
@@ -205,11 +213,11 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   // preview's own cleanup may just have set, and a removed overlay never scans the page again.
   useEffect(() => () => clearTimeout(afterPreview.current), []);
 
-  const copyPrompt = async (drift: Drift, index: number) => {
+  const copyPrompt = async (group: Group, index: number) => {
     let status: 'done' | 'failed' = 'done';
     try {
       if (!navigator.clipboard) throw new Error('Clipboard unavailable (needs a secure context)');
-      await navigator.clipboard.writeText(fixPrompt(drift));
+      await navigator.clipboard.writeText(fixPrompt(group));
     } catch {
       status = 'failed';
     }
@@ -220,15 +228,22 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     copyTimer.current = setTimeout(() => setCopy(null), COPY_FEEDBACK_MS);
   };
 
-  const select = (drift: Drift) => {
+  const select = (group: Group) => {
     setOpen(true);
-    setActive(drift.element);
+    setActive({ key: group.key });
     // The row may not be mounted yet if the panel was closed; wait a frame.
     requestAnimationFrame(() => {
-      const index = drifts.indexOf(drift);
+      const index = groups.indexOf(group);
       rootRef.current?.querySelector(`[data-row="${index}"]`)?.scrollIntoView({ block: 'nearest' });
     });
   };
+
+  const toggleMembers = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
 
   // Escape closes the panel wherever focus is (it often is on a host-page control after you click
   // through the page), unless the host already used the key. Focus goes back to the pill only when
@@ -251,20 +266,22 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     if (mounted) setFrame((n) => n + 1);
   }, [mounted]);
 
+  // One entry per flagged element, carrying its finding's number: ten identical list rows read as
+  // "3, 3, 3, …" on the page, i.e. one problem.
+  const members = groups.flatMap((group, g) => group.drifts.map((drift) => ({ drift, group, n: g + 1 })));
   const origin = layerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
   // Measuring needs a browser (`window`, layout), so it waits for the client mount: the server render
   // and the first client render draw no numbers.
   const measuring = mounted && showPins;
   // Only what is actually on screen: an item scrolled out of a list/overflow box gets no number.
-  const visible = measuring ? visibleBoxes(drifts.map((d) => d.element)) : [];
+  const visible = measuring ? visibleBoxes(members.map((m) => m.drift.element)) : [];
   const badgePositions = measuring
     ? placeBadges(
-        drifts.map((d, i) => (d.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)),
-        drifts.map((_, i) => badgeWidth(String(i + 1)))
+        members.map((m, i) => (m.drift.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)),
+        members.map((m) => badgeWidth(String(m.n)))
       )
     : [];
-  const total = drifts.reduce((n, d) => n + d.issues.length, 0);
-  const status = total === 0 ? 'clean' : 'drift';
+  const status = groups.length === 0 ? 'clean' : 'drift';
 
   return (
     <>
@@ -281,11 +298,11 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                 <div className="rem-title">
                   <h2>Design-token drift</h2>
                   <p>
-                    {total === 0
+                    {groups.length === 0
                       ? 'Nothing off-token on this screen'
                       : preview
                         ? 'Previewing the token on the page'
-                        : `${plural(total, 'issue', 'issues')} in ${plural(drifts.length, 'element', 'elements')}`}
+                        : `${plural(groups.length, 'finding', 'findings')} in ${plural(drifts.length, 'element', 'elements')}`}
                   </p>
                 </div>
                 <label className="rem-switch">
@@ -297,7 +314,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                 </button>
               </header>
 
-              {drifts.length === 0 ? (
+              {groups.length === 0 ? (
                 <div className="rem-empty">
                   <Glyph name="tick" size={20} />
                   <b>No drift</b>
@@ -305,38 +322,64 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                 </div>
               ) : (
                 <ol className="rem-list">
-                  {drifts.map((drift, i) => (
+                  {groups.map((group, i) => (
                     <li
-                      key={i}
+                      key={group.key}
                       className="rem-row"
                       data-row={i}
-                      data-active={active === drift.element}
-                      onMouseEnter={() => { setActive(drift.element); setHoverPreview({ drift, issue: null }); }}
-                      onMouseLeave={() => { setHoverPreview(null); setActive(focusPreview?.drift.element ?? null); }}
-                      onFocus={() => { setActive(drift.element); setFocusPreview({ drift, issue: null }); }}
-                      onBlur={() => { setFocusPreview(null); setActive(hoverPreview?.drift.element ?? null); }}
+                      data-active={active?.key === group.key}
+                      onMouseEnter={() => { setActive({ key: group.key }); setHoverPreview({ group, issue: null }); }}
+                      onMouseLeave={() => { setHoverPreview(null); setActive(focusPreview ? { key: focusPreview.group.key } : null); }}
+                      onFocus={() => { setActive({ key: group.key }); setFocusPreview({ group, issue: null }); }}
+                      onBlur={() => { setFocusPreview(null); setActive(hoverPreview ? { key: hoverPreview.group.key } : null); }}
                     >
                       <div className="rem-row-head">
                         <span className="rem-num" aria-hidden="true">{i + 1}</span>
                         <div className="rem-name">
-                          {drift.component && <b>{drift.component} </b>}
-                          <span>{drift.label}</span>
+                          <Affected group={group} />
                         </div>
                         <button
                           type="button"
                           className="rem-copy"
                           data-state={copy?.index === i ? copy.status : undefined}
-                          onClick={() => void copyPrompt(drift, i)}
+                          onClick={() => void copyPrompt(group, i)}
                         >
                           <Glyph name={copy?.index === i && copy.status === 'done' ? 'tick' : 'copy'} size={13} />
                           {copy?.index === i ? (copy.status === 'done' ? 'Copied' : 'Couldn’t copy') : 'Copy fix prompt'}
                         </button>
                       </div>
                       <ul className="rem-issues">
-                        {drift.issues.map((issue, j) => (
-                          <IssueRow key={j} issue={issue} onPreview={(next) => setHoverPreview({ drift, issue: next })} /* leaving a line falls back to the row's own preview */ />
+                        {group.issues.map((issue, j) => (
+                          <IssueRow key={j} issue={issue} onPreview={(next) => setHoverPreview({ group, issue: next })} /* leaving a line falls back to the row's own preview */ />
                         ))}
                       </ul>
+                      {group.drifts.length > 1 && (
+                        <div className="rem-more">
+                          <button
+                            type="button"
+                            className="rem-more-toggle"
+                            aria-expanded={expanded.has(group.key)}
+                            onClick={() => toggleMembers(group.key)}
+                          >
+                            {expanded.has(group.key) ? 'Hide' : 'Show'} {group.drifts.length} elements
+                          </button>
+                          {expanded.has(group.key) && (
+                            <ul className="rem-members">
+                              {group.drifts.map((drift, k) => (
+                                <li
+                                  key={k}
+                                  className="rem-member"
+                                  onMouseEnter={() => setActive({ key: group.key, element: drift.element })}
+                                  onMouseLeave={() => setActive({ key: group.key })}
+                                >
+                                  <b>{drift.component ?? drift.label}</b>
+                                  {drift.component && <span> {drift.label}</span>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -354,7 +397,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
             onClick={() => setOpen((o) => !o)}
           >
             <i className="rem-dot" aria-hidden="true" />
-            <span aria-live="polite">{total === 0 ? 'No drift' : plural(total, 'drift', 'drifts')}</span>
+            <span aria-live="polite">{groups.length === 0 ? 'No drift' : plural(groups.length, 'finding', 'findings')}</span>
           </button>
         </div>
       </div>
@@ -365,53 +408,82 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
           // measured relative to this layer's own origin, so it works wherever <body> sits. The scroll
           // handler only has to correct nested scroll containers and fixed elements.
           <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
-          {measuring &&
-            drifts.map((drift, i) => {
-              const pos = badgePositions[i];
-              if (!pos) return null;
-              const isActive = active === drift.element;
-              const r = toLayer(visible[i]!, origin);
-            const natural = drift.element.getBoundingClientRect();
-            // Where a scroll box cuts the element off, the outline's rounded corners would be wrong.
-            const clipped = Math.abs(r.width - natural.width) > 0.5 || Math.abs(r.height - natural.height) > 0.5;
-              return (
-                <Fragment key={i}>
-                  {isActive && (
-                    <div
-                      className="rem-pin"
-                      style={{
-                        left: r.left - PIN_GROW,
-                        top: r.top - PIN_GROW,
-                        width: r.width + PIN_GROW * 2,
-                        height: r.height + PIN_GROW * 2,
-                        borderTopLeftRadius: clipped ? 0 : pinRadius(drift.element, 'TopLeft'),
-                        borderTopRightRadius: clipped ? 0 : pinRadius(drift.element, 'TopRight'),
-                        borderBottomRightRadius: clipped ? 0 : pinRadius(drift.element, 'BottomRight'),
-                        borderBottomLeftRadius: clipped ? 0 : pinRadius(drift.element, 'BottomLeft'),
-                      }}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    className="rem-badge"
-                    data-active={isActive}
-                    tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
-                    style={{ left: pos.x, top: pos.y }}
-                    aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
-                    onMouseEnter={() => setActive(drift.element)}
-                    onMouseLeave={() => setActive(focusPreview?.drift.element ?? null)} // a focused row stays highlighted
-                    onClick={() => select(drift)}
-                  >
-                    {i + 1}
-                  </button>
-                </Fragment>
-              );
-            })}
+            {measuring &&
+              members.map(({ drift, group, n }, i) => {
+                const pos = badgePositions[i];
+                if (!pos) return null;
+                // Active when its finding is (all members light up), or when only this member is targeted.
+                const isActive = active?.key === group.key && (!active.element || active.element === drift.element);
+                const r = toLayer(visible[i]!, origin);
+                const natural = drift.element.getBoundingClientRect();
+                // Where a scroll box cuts the element off, the outline's rounded corners would be wrong.
+                const clipped = Math.abs(r.width - natural.width) > 0.5 || Math.abs(r.height - natural.height) > 0.5;
+                return (
+                  <Fragment key={i}>
+                    {isActive && (
+                      <div
+                        className="rem-pin"
+                        style={{
+                          left: r.left - PIN_GROW,
+                          top: r.top - PIN_GROW,
+                          width: r.width + PIN_GROW * 2,
+                          height: r.height + PIN_GROW * 2,
+                          borderTopLeftRadius: clipped ? 0 : pinRadius(drift.element, 'TopLeft'),
+                          borderTopRightRadius: clipped ? 0 : pinRadius(drift.element, 'TopRight'),
+                          borderBottomRightRadius: clipped ? 0 : pinRadius(drift.element, 'BottomRight'),
+                          borderBottomLeftRadius: clipped ? 0 : pinRadius(drift.element, 'BottomLeft'),
+                        }}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="rem-badge"
+                      data-active={isActive}
+                      tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+                      style={{ left: pos.x, top: pos.y }}
+                      aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
+                      onMouseEnter={() => setActive({ key: group.key })}
+                      onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
+                      onClick={() => select(group)}
+                    >
+                      {n}
+                    </button>
+                  </Fragment>
+                );
+              })}
           </div>,
           document.body
         )}
       {/* Raw, not a text child: React 18's server renderer HTML-escapes text in <style> (quotes become &quot;), breaking the attribute selectors until hydration. It is a constant, not user input. */}
       <style dangerouslySetInnerHTML={{ __html: OVERLAY_CSS }} />
+    </>
+  );
+}
+
+/** Who a finding affects: `Card p` for one element, `Card ×2, Row ×5 · 7 elements` for a group. */
+function Affected({ group }: { group: Group }): ReactElement {
+  if (group.drifts.length === 1) {
+    const [drift] = group.drifts;
+    return (
+      <>
+        {drift.component && <b>{drift.component} </b>}
+        <span>{drift.label}</span>
+      </>
+    );
+  }
+  const shown = group.affected.slice(0, 2);
+  const more = group.affected.length - shown.length;
+  return (
+    <>
+      {shown.map((a, k) => (
+        <Fragment key={a.name}>
+          {k > 0 && ', '}
+          <b>{a.name}</b>
+          {a.count > 1 && ` ×${a.count}`}
+        </Fragment>
+      ))}
+      {more > 0 && <span> +{more} more</span>}
+      <span> · {group.drifts.length} elements</span>
     </>
   );
 }
