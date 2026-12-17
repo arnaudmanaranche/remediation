@@ -245,6 +245,25 @@ describe('<Remediation />', () => {
       expect(layer.querySelector('.rem-badge')).not.toBeNull();
     });
 
+    it('positions numbers relative to the page layer from the first paint, even when the page loaded scrolled', async () => {
+      // The page is scrolled 300px, so the document layer's own rect sits at top: -300. The layer only
+      // exists after the client mount, so the first measuring render must wait for it.
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const layer = this.classList.contains('rem-layer'); // the layer starts at the document origin
+        const [left, top] = layer ? [0, -300] : [20, 100];
+        return { x: left, y: top, left, top, right: left + 100, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const badge = document.querySelector<HTMLElement>('.rem-badge')!;
+      expect(badge.style.top).toBe('392px'); // (100 - (-300)) in layer coordinates, hung 8px above the element
+      expect(badge.style.left).toBe('12px'); // 20 - 0, hung 8px left
+    });
+
     it('hides the numbers with the switch', async () => {
       const rect = withLayout();
       const container = await render(

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { placeBadges, type Box } from './badges.js';
 import { visibleBoxes } from './clip.js';
 import { isProduction } from './env.js';
@@ -38,6 +38,9 @@ function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
 }
 
 const PIN_GROW = 2; // px the outline sits outside the element
+
+// useLayoutEffect warns when it is called during a server render (React 18), where it does nothing.
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Corner radius of the pin: the element's own, grown by the outline offset so the curves stay concentric. */
 function pinRadius(element: Element, corner: 'TopLeft' | 'TopRight' | 'BottomRight' | 'BottomLeft'): string {
@@ -217,6 +220,12 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
+
+  // The page layer's own origin is only known once it has mounted. Re-measure right after that commit,
+  // before paint, or the first numbers would be offset by however far the page is scrolled.
+  useIsomorphicLayoutEffect(() => {
+    if (mounted) setFrame((n) => n + 1);
+  }, [mounted]);
 
   const origin = layerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
   // Measuring needs a browser (`window`, layout), so it waits for the client mount: the server render
