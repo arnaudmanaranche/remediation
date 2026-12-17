@@ -289,6 +289,56 @@ describe('<Remediation />', () => {
       expect(button.getAttribute('style')).toBe(before);
     });
 
+    describe('hover and focus together', () => {
+      const setup = async () => {
+        const container = await render(
+          <>
+            <button id="b" style={{ color: '#2563ec', padding: '17px' }}>buy</button>
+            <Remediation tokens={tokens} defaultOpen />
+          </>
+        );
+        const button = container.querySelector<HTMLElement>('#b')!;
+        const row = container.querySelector('.rem-row')!;
+        const lines = Array.from(row.querySelectorAll('.rem-issue'));
+        return { button, row, lines, copy: row.querySelector<HTMLElement>('.rem-copy')! };
+      };
+      const previewed = (b: HTMLElement) => ({ color: b.style.color, padding: b.style.paddingLeft });
+
+      it('keeps the preview from a focused control when the pointer leaves the row', async () => {
+        const { button, row, copy } = await setup();
+        await act(async () => copy.focus());
+        await hover(row);
+        await leave(row);
+        expect(previewed(button).padding).toBe('16px'); // focus still holds the row preview
+        await act(async () => copy.blur());
+        expect(previewed(button).padding).toBe('17px'); // now both ended
+      });
+
+      it('keeps the preview from the pointer when focus leaves the row', async () => {
+        const { button, row, copy } = await setup();
+        await hover(row);
+        await act(async () => copy.focus());
+        await act(async () => copy.blur());
+        expect(previewed(button).padding).toBe('16px'); // still hovering
+        await leave(row);
+        expect(previewed(button).padding).toBe('17px');
+      });
+
+      it('falls back to the whole row, not to nothing, when the pointer moves from a line back to the row', async () => {
+        const { button, row, lines } = await setup();
+        const paddingLine = lines.find((li) => li.textContent?.includes('padding-left'))!;
+        await hover(row);
+        await hover(paddingLine);
+        expect(previewed(button).padding).toBe('16px');
+        expect(previewed(button).color).toBe('rgb(37, 99, 236)'); // the colour is untouched: only that line is previewed now
+        // the pointer moves from the line to the row header: still inside the row
+        await act(async () => {
+          paddingLine.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: row.querySelector('.rem-row-head') }));
+        });
+        expect(previewed(button).color).toBe('rgb(37, 99, 235)'); // the row's full preview is back
+      });
+    });
+
     it('keeps an inline-style update the app makes while the preview is showing', async () => {
       const container = await render(
         <>

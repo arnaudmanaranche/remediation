@@ -62,7 +62,11 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [copy, setCopy] = useState<CopyState>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
-  const [preview, setPreview] = useState<Preview>(null);
+  // Hover and keyboard focus each ask for a preview; whichever is still active keeps it, so ending
+  // one (the pointer leaves) does not cancel the other (focus is still on the row).
+  const [hoverPreview, setHoverPreview] = useState<Preview>(null);
+  const [focusPreview, setFocusPreview] = useState<Preview>(null);
+  const preview = hoverPreview ?? focusPreview;
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -312,10 +316,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       className="rem-row"
                       data-row={i}
                       data-active={active === drift.element}
-                      onMouseEnter={() => { setActive(drift.element); setPreview({ drift, issue: null }); }}
-                      onMouseLeave={() => { setActive(null); setPreview(null); }}
-                      onFocus={() => { setActive(drift.element); setPreview({ drift, issue: null }); }}
-                      onBlur={() => { setActive(null); setPreview(null); }}
+                      onMouseEnter={() => { setActive(drift.element); setHoverPreview({ drift, issue: null }); }}
+                      onMouseLeave={() => { setHoverPreview(null); setActive(focusPreview?.drift.element ?? null); }}
+                      onFocus={() => { setActive(drift.element); setFocusPreview({ drift, issue: null }); }}
+                      onBlur={() => { setFocusPreview(null); setActive(hoverPreview?.drift.element ?? null); }}
                     >
                       <div className="rem-row-head">
                         <span className="rem-num" aria-hidden="true">{i + 1}</span>
@@ -335,7 +339,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       </div>
                       <ul className="rem-issues">
                         {drift.issues.map((issue, j) => (
-                          <IssueRow key={j} issue={issue} onPreview={(next) => setPreview({ drift, issue: next })} />
+                          <IssueRow key={j} issue={issue} onPreview={(next) => setHoverPreview({ drift, issue: next })} /* leaving a line falls back to the row's own preview */ />
                         ))}
                       </ul>
                     </li>
