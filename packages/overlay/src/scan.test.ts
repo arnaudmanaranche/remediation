@@ -176,3 +176,31 @@ describe('page-level styles', () => {
     expect(drifts.find((d) => d.element === document.body)).toBeUndefined();
   });
 });
+
+describe('component names from the React fiber', () => {
+  const nameOf = (type: unknown): string | undefined => {
+    const host = mount(`<p style="padding:17px">x</p>`);
+    const el = host.firstElementChild as unknown as Record<string, unknown>;
+    el.__reactFiber$test = { type: 'p', return: { type, return: null } };
+    return scanDocument(tokens).find((d) => d.element === (el as unknown as Element))?.component;
+  };
+  function Plain() {}
+  function renderFn() {}
+
+  it('reads a function component name', () => {
+    expect(nameOf(Plain)).toBe('Plain');
+  });
+
+  it('reads the name of a forwardRef wrapper from its render function', () => {
+    expect(nameOf({ $$typeof: Symbol.for('react.forward_ref'), render: renderFn })).toBe('renderFn');
+  });
+
+  it('reads the name of a memo wrapper from the component it wraps, including forwardRef inside memo', () => {
+    expect(nameOf({ $$typeof: Symbol.for('react.memo'), type: Plain })).toBe('Plain');
+    expect(nameOf({ $$typeof: Symbol.for('react.memo'), type: { $$typeof: Symbol.for('react.forward_ref'), render: renderFn } })).toBe('renderFn');
+  });
+
+  it('prefers a displayName', () => {
+    expect(nameOf({ $$typeof: Symbol.for('react.forward_ref'), render: renderFn, displayName: 'Fancy' })).toBe('Fancy');
+  });
+});
