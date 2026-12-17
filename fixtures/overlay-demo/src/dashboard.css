@@ -89,3 +89,25 @@ body:has(.dash) { margin: 0; }
 .dash .dialog { width: 420px; max-width: calc(100vw - 32px); padding: 24px; background: #fff; border-radius: 12px; }
 .dash .dialog h2 { margin: 0 0 8px; font-size: 24px; }
 .dash .dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+
+/* narrow screens: stack the layout instead of overflowing it */
+@media (max-width: 860px) {
+  .dash .topbar { gap: 12px; padding: 8px 16px; }
+  .dash .nav { display: none; } /* the sidebar repeats these links */
+  .dash .search { flex: 1; min-width: 0; width: auto; }
+  .dash .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
+  .dash .sidebar { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .dash .sidebar h3 { flex-basis: 100%; }
+  .dash .sidebar a { margin-bottom: 0; }
+  .dash .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash .form { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .dash .head { flex-wrap: wrap; align-items: flex-start; }
+  .dash .actions { flex-wrap: wrap; }
+  .dash .card > header { padding: 12px 16px; }
+  .dash .tabs { padding: 0 8px; overflow-x: auto; }
+  .dash .body { padding: 16px; }
+  .dash .toast { left: 16px; right: 16px; bottom: 16px; }
+}
