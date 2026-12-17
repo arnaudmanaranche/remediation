@@ -140,19 +140,33 @@ describe('<Remediation />', () => {
     expect(document.activeElement).toBe(pill);
   });
 
-  it('labels each outline badge for assistive tech and follows the appearance prop', async () => {
+  it('keeps the page free of badges until you point at a flagged element, and follows the appearance prop', async () => {
     // jsdom has no layout (every box is 0x0, which the overlay skips), so give elements a size.
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
       x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
     });
     const container = await render(
       <>
-        <p style={{ padding: '17px' }}>drift</p>
+        <p id="flagged" style={{ padding: '17px' }}>drift</p>
+        <p id="fine" style={{ padding: '16px' }}>fine</p>
         <Remediation tokens={tokens} appearance="dark" />
       </>
     );
     expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
+    expect(container.querySelector('.rem-pin')).not.toBeNull(); // outlined...
+    expect(container.querySelector('.rem-badge')).toBeNull(); // ...but no badge yet
+
+    const point = async (selector: string) => {
+      await act(async () => {
+        container.querySelector(selector)!.dispatchEvent(new Event('pointermove', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 50));
+      });
+    };
+    await point('#flagged');
     expect(container.querySelector('.rem-badge')!.getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+
+    await point('#fine');
+    expect(container.querySelector('.rem-badge')).toBeNull();
     rect.mockRestore();
   });
 

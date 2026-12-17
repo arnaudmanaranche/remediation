@@ -32,7 +32,9 @@ The UI follows Apple's HIG (macOS panel): system font 13px, light/dark via `appe
 (`auto` follows `prefers-color-scheme`), opaque under Increase Contrast / Reduce Transparency,
 no motion under Reduce Motion, >=24px controls, keyboard + `aria` support. Styles live in
 `packages/overlay/src/styles.ts` (scoped under `.rem-root`; the reset uses `:where()` so classes win).
-Demo: `?appearance=dark|light`.
+Quiet by design (Operate-mode tool): colour appears only where something is wrong (thin outlines,
+a status dot, swatches); a badge shows only for the element you point at or select; row actions
+reveal on hover/focus. Demo: `?appearance=dark|light`.
 
 - Build: `pnpm --filter './packages/overlay' run build`
 - Test: `pnpm --filter './packages/overlay' run test` (vitest + jsdom)
