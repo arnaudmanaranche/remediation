@@ -122,4 +122,21 @@ describe('visibleBoxes', () => {
       expect(visibleBoxes([boxWith(boxStyle, 'position:absolute')])[0]).toBeNull();
     });
   });
+
+  describe('an absolute wrapper inside a static clipping ancestor', () => {
+    it('is not clipped by it when its containing block is further up (the browser does not clip it either)', () => {
+      // Verified in Chrome: a static overflow:hidden parent does not clip an absolutely positioned
+      // descendant whose containing block is above it, nor anything inside that descendant.
+      const host = mount(`
+        <div id="cb" style="position:relative">
+          <div id="clip" style="overflow:hidden">
+            <div id="wrapper" style="position:absolute"><i id="target"></i></div>
+          </div>
+        </div>`);
+      const [clip, target] = ['#clip', '#target'].map((s) => host.querySelector(s)!);
+      place(clip, { left: 0, top: 0, width: 100, height: 100 }, { w: 100, h: 100 });
+      place(target, { left: 20, top: 150, width: 30, height: 30 }); // below the clip's bottom edge
+      expect(visibleBoxes([target])[0]).toEqual({ left: 20, top: 150, width: 30, height: 30 });
+    });
+  });
 });
