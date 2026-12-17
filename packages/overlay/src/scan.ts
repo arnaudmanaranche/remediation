@@ -137,14 +137,31 @@ function componentName(element: Element): string | undefined {
     | null
     | undefined;
   while (fiber) {
-    const type = fiber.type as { displayName?: string; name?: string } | string | undefined;
-    if (typeof type === 'function' || (type && typeof type === 'object')) {
-      const name = (type as { displayName?: string; name?: string }).displayName || (type as { name?: string }).name;
-      if (name) return name;
-    }
+    const name = typeName(fiber.type);
+    if (name) return name;
     fiber = fiber.return as typeof fiber;
   }
   return undefined;
+}
+
+interface TypeLike {
+  displayName?: string;
+  name?: string;
+  /** `forwardRef(fn)`: the wrapped render function. */
+  render?: unknown;
+  /** `memo(Component)`: the wrapped component. */
+  type?: unknown;
+}
+
+/**
+ * Name of a React component type: a function/class, or a `forwardRef` / `memo` wrapper, which are
+ * objects with no name of their own and carry it on what they wrap (`render` / `type`).
+ */
+function typeName(type: unknown, depth = 0): string | undefined {
+  if (!type || typeof type === 'string' || depth > 4) return undefined;
+  if (typeof type !== 'function' && typeof type !== 'object') return undefined;
+  const t = type as TypeLike;
+  return t.displayName || t.name || typeName(t.render, depth + 1) || typeName(t.type, depth + 1);
 }
 
 export function describeElement(element: Element): string {
