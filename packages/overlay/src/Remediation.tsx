@@ -369,14 +369,16 @@ function isColor(value: string): boolean {
   return /^#|^rgb/i.test(value);
 }
 
-function IssueRow({ issue, onPreview }: { issue: Issue; onPreview: (issue: Issue | null) => void }): ReactElement {
+export function IssueRow({ issue, onPreview }: { issue: Issue; onPreview: (issue: Issue | null) => void }): ReactElement {
   return (
     <li
       className="rem-issue"
       data-previewable={issue.nearest ? '' : undefined}
       title={issue.nearest ? 'Hover to preview this token on the page' : undefined}
-      onMouseEnter={() => onPreview(issue)}
-      onMouseLeave={() => onPreview(null)}
+      // Only a line with a suggested token can be previewed; hovering the others must not claim a
+      // preview or end the row's own.
+      onMouseEnter={issue.nearest ? () => onPreview(issue) : undefined}
+      onMouseLeave={issue.nearest ? () => onPreview(null) : undefined}
     >
       <span className="rem-prop">{issue.property}</span>
       <span className="rem-vals">
