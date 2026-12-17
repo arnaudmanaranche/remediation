@@ -35,12 +35,13 @@ no motion under Reduce Motion, >=24px controls, keyboard + `aria` support. Style
 Quiet by design (Operate-mode tool): colour appears only where something is wrong (a status dot, swatches, and amber on the active item).
 Elements with identical drift are one **finding** (`groupDrifts` in `scan.ts`: same property, value and
 nearest token): one panel row ("Card ×5 · 5 elements", members expandable), one shared number on every
-member, one fix prompt, and the hover preview applies to all members. Numbers live in two layers under the panel: a document-anchored one (scrolls natively) and a viewport-fixed one for `fixed`/`sticky` elements (`pinnedFlags`). A finding on many elements numbers the first and shows quiet dots on the rest until active; numbers are clamped off the edge, and skipped for elements covered by something else at their centre (`occludedFlags`: modal backdrop, open menu). The demo's default page is a realistic dashboard (`?page=basics` for the small playground). Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
+member, one fix prompt, and the hover preview applies to all members. Numbers live in two layers under the panel: a document-anchored one (scrolls natively) and a viewport-fixed one for `fixed`/`sticky` elements (`pinnedFlags`). A finding on many elements numbers the first and shows quiet dots on the rest until active; numbers are clamped off the edge, and skipped for elements covered by something else at the centre of their on-screen part (`occludedFlags`: modal backdrop, open menu). The demo's default page is a realistic dashboard (`?page=basics` for the small playground). Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
 matching its panel row, in an `absolute` layer portalled into `<body>` (so the browser scrolls it with the
 page: a `fixed` layer chased by a scroll handler visibly lags; positions are measured relative to the layer's
 own origin). Numbers are drawn only for the visible part of an element (`clip.ts` intersects it with every
-clipping ancestor, honouring fixed/absolute containing blocks), so items scrolled out of a list get none. Known
-limit: inside a nested scroll box a number can lag the box's scrolling by about a frame; hovering/focusing either turns both amber and outlines only that element
+clipping ancestor, honouring fixed/absolute containing blocks), so items scrolled out of a list get none. Scroll handlers
+commit with `flushSync` inside the animation frame, so numbers in a nested scroll box update before that frame
+paints (a plain `setState` rendered after the paint, one frame late). Hovering/focusing either turns both amber and outlines only that element
 (2px off, copying its corner radii). Row actions reveal on hover/focus. Hovering a row, or keyboard focus on its controls, **previews** every suggested
 token on the real element; hovering one line previews just that one (lines are not focusable, so
 keyboard users preview the whole row). The preview is inline `!important`; afterwards the `style`

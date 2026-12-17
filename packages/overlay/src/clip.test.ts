@@ -247,11 +247,25 @@ describe('occludedFlags', () => {
     expect(occludedFlags([a], [box], ignore)).toEqual([false]);
   });
 
-  it('cannot tell for a point outside the viewport, for no box, or without elementsFromPoint', () => {
+  it('tests the on-screen part of an element that straddles the viewport edge', () => {
+    const host = mount('<p id="a"></p><div id="other"></div>');
+    const [a, other] = ['#a', '#other'].map((s) => host.querySelector(s)!);
+    const probed: [number, number][] = [];
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x, y) => {
+      probed.push([x, y]);
+      return [other, a];
+    };
+    // 100px tall box whose top 60px is above the viewport: only its bottom 40px is on screen
+    expect(occludedFlags([a], [{ left: 10, top: -60, width: 20, height: 100 }], ignore)).toEqual([true]);
+    expect(probed).toEqual([[20, 20]]);
+  });
+
+  it('cannot tell for an element entirely off-screen, for no box, or without elementsFromPoint', () => {
     const host = mount('<p id="a"></p><div id="other"></div>');
     const [a, other] = ['#a', '#other'].map((s) => host.querySelector(s)!);
     stackAt([other]);
     expect(occludedFlags([a], [{ left: -500, top: 10, width: 20, height: 20 }], ignore)).toEqual([false]);
+    expect(occludedFlags([a], [{ left: 10, top: 5000, width: 20, height: 20 }], ignore)).toEqual([false]);
     expect(occludedFlags([a], [null], ignore)).toEqual([false]);
     delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
     expect(occludedFlags([a], [box], ignore)).toEqual([false]);
