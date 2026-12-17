@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import './dashboard.css';
 
 const orders = [
@@ -26,12 +26,14 @@ function Badge({ status }: { status: string }) {
   return <span className={`badge ${status}`}>{status}</span>;
 }
 
-function Field({ label, help, error, wide, children }: { label: string; help?: string; error?: boolean; wide?: boolean; children: ReactNode }) {
+function Field({ label, help, error, wide, children }: { label: string; help?: string; error?: boolean; wide?: boolean; children: ReactElement<Record<string, unknown>> }) {
+  const id = useId();
   return (
     <div className={`field${error ? ' error' : ''}${wide ? ' wide' : ''}`}>
-      <label>{label}</label>
-      {children}
-      {help && <div className="help">{help}</div>}
+      <label htmlFor={id}>{label}</label>
+      {/* the control gets the id the label points at, and is tied to its help/error text */}
+      {cloneElement(children, { id, 'aria-describedby': help ? `${id}-help` : undefined, 'aria-invalid': error || undefined })}
+      {help && <div className="help" id={`${id}-help`}>{help}</div>}
     </div>
   );
 }
