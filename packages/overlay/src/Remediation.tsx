@@ -340,12 +340,13 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                             type="button"
                             className="rem-more-toggle"
                             aria-expanded={expanded.has(group.key)}
+                            aria-controls={`${panelId}-members-${i}`}
                             onClick={() => toggleMembers(group.key)}
                           >
                             {expanded.has(group.key) ? 'Hide' : 'Show'} {group.drifts.length} elements
                           </button>
                           {expanded.has(group.key) && (
-                            <ul className="rem-members">
+                            <ul className="rem-members" id={`${panelId}-members-${i}`}>
                               {group.drifts.map((drift, k) => (
                                 <li
                                   key={k}

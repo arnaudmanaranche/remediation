@@ -396,6 +396,16 @@ describe('<Remediation />', () => {
       rect.mockRestore();
     });
 
+    it('ties the members toggle to the list it opens, with ids unique per overlay', async () => {
+      const container = await render(list);
+      const toggle = container.querySelector<HTMLElement>('.rem-more-toggle')!;
+      const id = toggle.getAttribute('aria-controls')!;
+      expect(id).toBeTruthy();
+      await act(async () => { toggle.click(); });
+      expect(container.querySelector('.rem-members')!.id).toBe(id);
+      expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
+    });
+
     it('counts hidden places, not hidden names, in "+N more"', async () => {
       // Seven components with two elements each: two names are shown, five names hidden, but they stand for ten places.
       const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'];
