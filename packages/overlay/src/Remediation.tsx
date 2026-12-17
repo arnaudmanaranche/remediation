@@ -6,7 +6,7 @@ import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
 import { growRadius } from './radius.js';
-import { driftSignature, fixPrompt, groupDrifts, OVERLAY_ATTR, scanDocument, type Drift, type Group, type Issue } from './scan.js';
+import { driftSignature, fixPrompt, groupDrifts, OVERLAY_ATTR, placesBeyond, scanDocument, type Drift, type Group, type Issue } from './scan.js';
 import { OVERLAY_CSS } from './styles.js';
 import { tokensFromConfig, type TokenSet } from './tokens.js';
 import { createUaDefaults } from './ua-defaults.js';
@@ -447,7 +447,7 @@ function Affected({ group }: { group: Group }): ReactElement {
     );
   }
   const shown = group.affected.slice(0, 2);
-  const more = group.affected.length - shown.length;
+  const more = placesBeyond(group, shown.length); // places, not names: a hidden name can stand for many
   return (
     <>
       {shown.map((a, k) => (

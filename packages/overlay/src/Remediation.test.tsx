@@ -375,6 +375,27 @@ describe('<Remediation />', () => {
       rect.mockRestore();
     });
 
+    it('counts hidden places, not hidden names, in "+N more"', async () => {
+      // Seven components with two elements each: two names are shown, five names hidden, but they stand for ten places.
+      const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'];
+      const parts = names.map((name) => ({ [name]: () => <div className="cell" style={{ paddingLeft: '17px' }}>x</div> })[name]);
+      const container = await render(
+        <>
+          {parts.map((Part, i) => (
+            <div key={i}>
+              <Part />
+              <Part />
+            </div>
+          ))}
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const text = container.querySelector('.rem-row .rem-name')!.textContent!;
+      expect(text).toContain('14 elements');
+      expect(text).toContain('+10 more');
+      expect(text).not.toContain('+5 more');
+    });
+
     it('does not offer a members list for a finding with a single element', async () => {
       const container = await render(list);
       expect(container.querySelectorAll('.rem-more-toggle')).toHaveLength(1); // only the group of three

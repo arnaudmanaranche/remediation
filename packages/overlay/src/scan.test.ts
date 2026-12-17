@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, afterAll } from 'vitest';
-import { scanDocument, scanElement, fixPrompt, groupDrifts, describeElement, driftSignature, OVERLAY_ATTR, type Drift } from './scan.js';
+import { scanDocument, scanElement, fixPrompt, groupDrifts, describeElement, driftSignature, OVERLAY_ATTR, placesBeyond, type Drift } from './scan.js';
 import { tokensFromConfig } from './tokens.js';
 import { createUaDefaults } from './ua-defaults.js';
 
@@ -328,5 +328,20 @@ describe('groupDrifts', () => {
     expect(prompt).toContain('2 places: `li.item` ×2');
     expect(prompt).toContain('Apply the same change to each of them');
     expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
+  });
+
+  it('says "and N more" in places, not in distinct names, in the prompt', () => {
+    // Seven names with two elements each: six are listed, one name is hidden, but it stands for two places.
+    const members = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((c) =>
+      Array.from({ length: 2 }, () => drift('<li class="a" style="padding-left:17px"></li>', c))
+    );
+    const [group] = groupDrifts(members);
+    expect(group.drifts).toHaveLength(14);
+    expect(group.affected).toHaveLength(7);
+    expect(placesBeyond(group, 6)).toBe(2);
+    const prompt = fixPrompt(group);
+    expect(prompt).toContain('14 places:');
+    expect(prompt).toContain(', and 2 more'); // one hidden name = two places, not "1 more"
+    expect(prompt).not.toContain(', and 1 more');
   });
 });
