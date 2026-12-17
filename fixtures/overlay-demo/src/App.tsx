@@ -1,13 +1,14 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-// Every value in this file is either exactly a design token ("ok") or deliberately drifts
-// ("drift"), so you can see what the overlay flags. Comments mark which is which.
+// Every colour, spacing, radius and font-size value in this file is either exactly a design token
+// ("ok") or deliberately drifts ("drift"), so you can see what the overlay flags. Comments mark
+// which is which. Layout values the overlay does not check (maxWidth, minHeight…) are marked "layout".
 
 const page: CSSProperties = {
   fontFamily: 'system-ui, sans-serif',
   color: '#27272a', // ok: colors.gray800
   background: '#f4f4f5', // ok: colors.gray100
-  minHeight: '100vh',
+  minHeight: '100vh', // layout
   padding: 32, // ok: spacing.xl
   boxSizing: 'border-box',
 };
@@ -21,7 +22,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
         borderRadius: 8, // ok: radius.md
         padding: 24, // ok: spacing.lg
         marginBottom: 24, // ok: spacing.lg
-        maxWidth: 520,
+        maxWidth: 520, // layout: not a token property
       }}
     >
       <h2 style={{ margin: 0, marginBottom: 16, fontSize: 24 }}>{title}</h2>
