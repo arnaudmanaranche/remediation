@@ -15,6 +15,7 @@ afterEach(async () => {
   // Unmount before clearing the DOM so no React root leaks between tests.
   await act(async () => mounted.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
+  document.head.querySelectorAll('style').forEach((s) => s.remove()); // sheets a test added, even if it failed halfway
 });
 
 async function render(app: React.ReactElement) {
@@ -321,7 +322,6 @@ describe('<Remediation />', () => {
       await leave(line);
       await leave(container.querySelector('.rem-row')!);
       expect(p.hasAttribute('style')).toBe(false);
-      sheet.remove();
     });
   });
 
