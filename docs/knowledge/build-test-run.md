@@ -18,10 +18,10 @@ node packages/cli/dist/index.js analyze <path> --codemod [--no-dry-run]
 
 ## Overlay (`packages/overlay`)
 
-Planned dev-only React overlay (`remediation-overlay`) that will show design-token
-drift in the running app, fed by `remediation live --serve`. **Today it is a scaffold:**
-`<Remediation />` only renders a hidden marker outside production builds and does not
-consume the feed yet. ESM via plain `tsc` (`module: NodeNext`, `jsx: react-jsx`), React ≥18
+Dev-only React overlay (`remediation-overlay`, private and unreleased) that shows design-token
+drift in the running app. **Today** `<Remediation />` takes a `TokenSet` as a prop, scans the page's
+computed styles against it, and lists what is off-token in a panel (nothing renders in production
+builds); it is not yet fed by `remediation live --serve`. ESM via plain `tsc` (`module: NodeNext`, `jsx: react-jsx`), React ≥18
 as a peer dependency; meant for bundlers (Vite/Next), and the built output also loads in
 Node ESM.
 
