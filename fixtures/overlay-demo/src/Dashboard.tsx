@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import './dashboard.css';
 
 const orders = [
@@ -54,10 +54,11 @@ function Bars() {
 }
 
 function Modal({ onClose }: { onClose: () => void }) {
+  const titleId = useId();
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h2>Refund order A-1042?</h2>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()}>
+        <h2 id={titleId}>Refund order A-1042?</h2>
         <p style={{ margin: 0, color: '#71717a' }}>This returns $1,240.00 to Ada Lovelace. It can't be undone.</p>
         <div className="row">
           <button className="btn" onClick={onClose}>Cancel</button>
