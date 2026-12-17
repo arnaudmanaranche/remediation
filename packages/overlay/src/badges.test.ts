@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placeBadges, BADGE } from './badges.js';
+import { placeBadges, badgeWidth, BADGE } from './badges.js';
 
 const box = (left: number, top: number, width = 100, height = 30) => ({ left, top, width, height });
 
@@ -43,5 +43,27 @@ describe('placeBadges when many elements share a corner', () => {
     const placed = placeBadges(boxes).map((p) => p!);
     expect(Math.max(...placed.map((p) => p.x))).toBeLessThan(100 + 30); // never past the element's right edge
     expect(new Set(placed.map((p) => p.y)).size).toBeGreaterThan(1); // so they stacked in rows
+  });
+});
+
+describe('badgeWidth and wider badges', () => {
+  it('grows with the number of digits', () => {
+    expect(badgeWidth('7')).toBe(BADGE);
+    expect(badgeWidth('12')).toBeGreaterThan(BADGE);
+    expect(badgeWidth('123')).toBeGreaterThan(badgeWidth('12'));
+  });
+
+  it('keeps wider badges clear of each other, using the width to decide what overlaps', () => {
+    // Two-digit badges (~25px wide) one old-step (20px) apart would overlap if placement assumed 18px.
+    const boxes = [box(100, 50, 300, 30), box(101, 50, 300, 30), box(102, 50, 300, 30)];
+    const widths = [badgeWidth('10'), badgeWidth('11'), badgeWidth('12')];
+    const placed = placeBadges(boxes, widths).map((p) => p!);
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const apartX = placed[j].x >= placed[i].x + widths[i] || placed[i].x >= placed[j].x + widths[j];
+        const apartY = Math.abs(placed[i].y - placed[j].y) >= BADGE;
+        expect(apartX || apartY, `badges ${i} and ${j}`).toBe(true);
+      }
+    }
   });
 });
