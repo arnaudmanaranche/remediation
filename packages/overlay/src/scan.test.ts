@@ -159,3 +159,20 @@ describe('borders on each side', () => {
     expect(props(host.firstElementChild!)).not.toContain('border-left-color');
   });
 });
+
+describe('page-level styles', () => {
+  it('scans <html> and <body>, so an off-token page background is reported', () => {
+    document.body.style.backgroundColor = '#ff00ff';
+    try {
+      const drifts = scanDocument(tokens);
+      expect(drifts.find((d) => d.element === document.body)?.issues.map((i) => i.property)).toEqual(['background-color']);
+    } finally {
+      document.body.style.backgroundColor = '';
+    }
+  });
+
+  it('does not report the browser defaults of <body> (its 8px margin)', () => {
+    const drifts = scanDocument(tokens);
+    expect(drifts.find((d) => d.element === document.body)).toBeUndefined();
+  });
+});
