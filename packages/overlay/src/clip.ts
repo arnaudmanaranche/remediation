@@ -157,12 +157,13 @@ export function pinnedFlags(elements: Element[], win: Window = window): boolean[
 }
 
 /**
- * Which elements are covered by something else at their visible centre (a modal backdrop, a
- * dropdown, a sticky bar sliding over them), so the overlay doesn't draw a number for something
- * you can't see. Asks the browser what is topmost there, ignoring the overlay's own elements.
+ * Which elements are fully covered by something else (a modal backdrop, a dropdown, a sticky bar
+ * sliding over them), so the overlay doesn't draw a number for something you can't see. Asks the browser what is topmost there, ignoring the overlay's own elements.
  * Related elements (the element itself, a descendant, or an ancestor) don't count as covering.
- * The point tested is the centre of the part of the box inside the viewport, so an element
- * straddling the screen edge is still checked; one entirely off-screen counts as uncovered.
+ * Only the part of the box inside the viewport is probed, so an element straddling the screen edge
+ * is still checked; one entirely off-screen counts as uncovered. The centre is probed first (one
+ * lookup settles the common, uncovered case); only if it is covered are more points tried, so an
+ * element peeking out from behind a modal's edge still counts as visible.
  */
 export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignoreSelector: string, win: Window = window): boolean[] {
   const doc = win.document;
@@ -178,9 +179,22 @@ export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignore
     const x1 = Math.min(box.left + box.width, width);
     const y1 = Math.min(box.top + box.height, height);
     if (x1 <= x0 || y1 <= y0) return false;
-    const x = (x0 + x1) / 2;
-    const y = (y0 + y1) / 2;
-    const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector));
-    return !!top && top !== el && !el.contains(top) && !top.contains(el);
+    const covered = (x: number, y: number) => {
+      const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector));
+      return !!top && top !== el && !el.contains(top) && !top.contains(el);
+    };
+    const w = x1 - x0;
+    const h = y1 - y0;
+    // centre first, then a 3x3 grid (inset from the edges, which often belong to a border or shadow)
+    if (!covered(x0 + w / 2, y0 + h / 2)) return false;
+    for (const fy of PROBES) {
+      for (const fx of PROBES) {
+        if (fx === 0.5 && fy === 0.5) continue;
+        if (!covered(x0 + w * fx, y0 + h * fy)) return false;
+      }
+    }
+    return true;
   });
 }
+
+const PROBES = [0.1, 0.5, 0.9];

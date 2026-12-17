@@ -266,6 +266,20 @@ describe('occludedFlags', () => {
     expect(occludedFlags([a], [box], ignore)).toEqual([false]); // ancestor on top (e.g. pointer-events: none)
   });
 
+  it('is not covered when it peeks out from behind something: any uncovered probe point counts as visible', () => {
+    const host = mount('<p id="a"></p><div id="modal"></div>');
+    const [a, modal] = ['#a', '#modal'].map((s) => host.querySelector(s)!);
+    // the modal covers everything left of x=25; the element spans x 10..110 and is visible past that
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x < 25 ? [modal, a] : [a]);
+    expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([false]); // centre is uncovered
+    // a thin sliver visible only at the far right: centre is covered, the right-hand probes are not
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x < 100 ? [modal, a] : [a]);
+    expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([false]);
+    // covered everywhere: occluded
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [modal, a];
+    expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([true]);
+  });
+
   it('ignores the overlay’s own elements when looking for what is on top', () => {
     const host = mount('<p id="a"></p><div id="ours" data-remediation-overlay=""></div>');
     const [a, ours] = ['#a', '#ours'].map((s) => host.querySelector(s)!);
@@ -283,7 +297,9 @@ describe('occludedFlags', () => {
     };
     // 100px tall box whose top 60px is above the viewport: only its bottom 40px is on screen
     expect(occludedFlags([a], [{ left: 10, top: -60, width: 20, height: 100 }], ignore)).toEqual([true]);
-    expect(probed).toEqual([[20, 20]]);
+    expect(probed[0]).toEqual([20, 20]); // centre of the on-screen part (y 0..40), tried first
+    expect(probed.length).toBe(9); // covered at the centre, so the rest of the 3x3 grid follows
+    expect(probed.every(([x, y]) => x >= 10 && x <= 30 && y >= 0 && y <= 40)).toBe(true); // never off-screen
   });
 
   it('cannot tell for an element entirely off-screen, for no box, or without elementsFromPoint', () => {
