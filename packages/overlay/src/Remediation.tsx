@@ -25,6 +25,8 @@ const RESCAN_MS = 250;
 const COPY_FEEDBACK_MS = 1600;
 
 type CopyState = { index: number; status: 'done' | 'failed' } | null;
+/** What is being previewed on the page: all of a drift's fixes, or one issue's. */
+type Preview = { drift: Drift; issue: Issue | null } | null;
 
 function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
   return typeof (t as TokenSet).colors === 'object' && typeof (t as TokenSet).spacing === 'object';
@@ -50,6 +52,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [copy, setCopy] = useState<CopyState>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const [preview, setPreview] = useState<Preview>(null);
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -57,11 +60,17 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
   const panelId = useId();
   const driftsRef = useRef<Drift[]>([]);
+  const previewing = useRef(false); // a preview is rewriting inline styles: don't rescan the result
+  const missedChange = useRef(false); // the app changed while previewing: rescan afterwards
   driftsRef.current = drifts;
 
   useEffect(() => () => defaultsRef.current?.dispose(), []);
 
   const rescan = useCallback(() => {
+    if (previewing.current) {
+      missedChange.current = true;
+      return;
+    }
     defaultsRef.current ??= createUaDefaults();
     const next = scanDocument(tokens, document, window, defaultsRef.current);
     const sig = driftSignature(next);
@@ -80,6 +89,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     rescan();
 
     const observer = new MutationObserver((records) => {
+      if (previewing.current) {
+        missedChange.current = true; // includes our own preview writes; harmless, one rescan afterwards
+        return;
+      }
       // Ignore our own DOM updates, or rescanning would feed itself.
       if (records.every((r) => r.target instanceof Node && rootRef.current?.contains(r.target))) return;
       schedule();
@@ -115,6 +128,33 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       window.removeEventListener('scroll', reposition, { capture: true });
     };
   }, [rescan]);
+
+  // Preview: apply the suggested token values to the real element while a row/line is hovered or
+  // focused, and restore its `style` attribute verbatim when that ends. Snapshotting the whole
+  // attribute is deliberate: removing a shorthand such as `border-color` would also drop the
+  // element's own longhands.
+  useEffect(() => {
+    if (!preview) return;
+    const element = preview.drift.element as HTMLElement;
+    const fixes = (preview.issue ? [preview.issue] : preview.drift.issues).filter((i) => i.nearest);
+    if (!element.isConnected || !element.style || fixes.length === 0) return;
+
+    const original = element.getAttribute('style');
+    previewing.current = true;
+    for (const issue of fixes) element.style.setProperty(issue.property, issue.nearest!.value, 'important');
+    setFrame((n) => n + 1); // layout may have moved: re-measure the outlines
+
+    return () => {
+      if (original === null) element.removeAttribute('style');
+      else element.setAttribute('style', original);
+      previewing.current = false;
+      setFrame((n) => n + 1);
+      if (missedChange.current) {
+        missedChange.current = false;
+        setTimeout(rescan, RESCAN_MS);
+      }
+    };
+  }, [preview, rescan]);
 
   // Pointing at a flagged element on the page makes it the active one (shows its badge), so
   // the page can stay free of badges until you look at something.
@@ -225,7 +265,9 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                   <p>
                     {total === 0
                       ? 'Nothing off-token on this screen'
-                      : `${plural(total, 'issue', 'issues')} in ${plural(drifts.length, 'element', 'elements')}`}
+                      : preview
+                        ? 'Previewing the token on the page'
+                        : `${plural(total, 'issue', 'issues')} in ${plural(drifts.length, 'element', 'elements')}`}
                   </p>
                 </div>
                 <label className="rem-switch">
@@ -251,10 +293,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       className="rem-row"
                       data-row={i}
                       data-active={active === drift.element}
-                      onMouseEnter={() => setActive(drift.element)}
-                      onMouseLeave={() => setActive(null)}
-                      onFocus={() => setActive(drift.element)}
-                      onBlur={() => setActive(null)}
+                      onMouseEnter={() => { setActive(drift.element); setPreview({ drift, issue: null }); }}
+                      onMouseLeave={() => { setActive(null); setPreview(null); }}
+                      onFocus={() => { setActive(drift.element); setPreview({ drift, issue: null }); }}
+                      onBlur={() => { setActive(null); setPreview(null); }}
                     >
                       <div className="rem-row-head">
                         <span className="rem-num" aria-hidden="true">{i + 1}</span>
@@ -274,7 +316,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       </div>
                       <ul className="rem-issues">
                         {drift.issues.map((issue, j) => (
-                          <IssueRow key={j} issue={issue} />
+                          <IssueRow key={j} issue={issue} onPreview={(next) => setPreview({ drift, issue: next })} />
                         ))}
                       </ul>
                     </li>
@@ -308,9 +350,15 @@ function isColor(value: string): boolean {
   return /^#|^rgb/i.test(value);
 }
 
-function IssueRow({ issue }: { issue: Issue }): ReactElement {
+function IssueRow({ issue, onPreview }: { issue: Issue; onPreview: (issue: Issue | null) => void }): ReactElement {
   return (
-    <li className="rem-issue">
+    <li
+      className="rem-issue"
+      data-previewable={issue.nearest ? '' : undefined}
+      title={issue.nearest ? 'Hover to preview this token on the page' : undefined}
+      onMouseEnter={() => onPreview(issue)}
+      onMouseLeave={() => onPreview(null)}
+    >
       <span className="rem-prop">{issue.property}</span>
       <span className="rem-vals">
         {isColor(issue.value) && <i className="rem-swatch" style={{ background: issue.value }} />}

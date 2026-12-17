@@ -125,7 +125,8 @@ ${ROOT} .rem-copy:hover { background: var(--fill-strong); color: var(--label); }
 ${ROOT} .rem-copy[data-state="failed"] { color: var(--red); }
 
 ${ROOT} .rem-issues { margin: 2px 0 0 24px; }
-${ROOT} .rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 0; }
+${ROOT} .rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
+${ROOT} .rem-issue[data-previewable]:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
 ${ROOT} .rem-prop { font-size: 12px; color: var(--muted); }
 ${ROOT} .rem-vals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 /* What it is now is quiet; what to use is the primary reading. Weight and neutrals, not red/green. */
