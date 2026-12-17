@@ -70,18 +70,22 @@ ${ROOT} svg { display: block; flex: none; }
 ${ROOT} .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Outlines drawn over the page */
-/* A soft amber outline for every drift (a heads-up, not an error); the badge and a faint tint only for
-   the one you are on. The pin sits 2px off the element and copies its corner radii (set inline). */
-${ROOT} .rem-pin { position: fixed; outline: 1px solid color-mix(in srgb, var(--mark) 50%, transparent); pointer-events: none; }
-${ROOT} .rem-pin[data-active="true"] { outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); }
-${ROOT} .rem-badge {
-  position: absolute; top: -8px; left: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  display: flex; align-items: center; justify-content: center; pointer-events: auto;
-  background: var(--label); color: var(--bg-solid); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+/* Every drift gets a small number on the page, the same number as its row in the panel. Only the
+   active one (hovered/focused, on the page or in the panel) turns amber and shows its extent: a soft
+   outline 2px off the element, copying its corner radii (set inline). */
+${ROOT} .rem-pin { position: fixed; outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
+${ROOT} .rem-badge, ${ROOT} .rem-num {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 /* The badge looks 18px but its hit area is 24px (the minimum for a control): grow it invisibly. */
 ${ROOT} .rem-badge::after { content: ""; position: absolute; inset: -3px; }
+${ROOT} .rem-badge {
+  position: fixed; pointer-events: auto;
+  background: var(--label); color: var(--bg-solid); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: #1d1d1f; }
 
 /* Dock: panel + pill */
 ${ROOT} .rem-dock { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); pointer-events: none; }
@@ -115,7 +119,7 @@ ${ROOT} .rem-list { overflow: auto; padding: 6px; overscroll-behavior: contain; 
 ${ROOT} .rem-row { padding: 10px; border-radius: 10px; }
 ${ROOT} .rem-row[data-active="true"] { background: var(--fill); }
 ${ROOT} .rem-row-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-${ROOT} .rem-num { flex: none; min-width: 16px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+${ROOT} .rem-num { flex: none; background: var(--fill-strong); color: var(--label); }
 ${ROOT} .rem-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 ${ROOT} .rem-name b { font-weight: 600; }
 ${ROOT} .rem-name span { color: var(--muted); }
@@ -148,8 +152,8 @@ ${ROOT} .rem-pill[data-status="drift"] .rem-dot { background: var(--mark); }
 
 @media (prefers-reduced-motion: no-preference) {
   ${ROOT} .rem-panel { animation: remediation-overlay-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
-  ${ROOT} .rem-pill, ${ROOT} .rem-row, ${ROOT} .rem-iconbtn, ${ROOT} .rem-copy { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
-  ${ROOT} .rem-pin { transition: outline-color 0.18s ease-out, outline-width 0.18s ease-out, background-color 0.18s ease-out; animation: remediation-overlay-fade 0.22s ease-out; }
+  ${ROOT} .rem-badge, ${ROOT} .rem-num, ${ROOT} .rem-pill, ${ROOT} .rem-row, ${ROOT} .rem-iconbtn, ${ROOT} .rem-copy { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
+  ${ROOT} .rem-pin, ${ROOT} .rem-badge { animation: remediation-overlay-fade 0.2s ease-out; }
   ${ROOT} .rem-switch input, ${ROOT} .rem-switch input::before { transition: background-color 0.16s, transform 0.16s; }
 }
 @keyframes remediation-overlay-fade { from { opacity: 0; } to { opacity: 1; } }
