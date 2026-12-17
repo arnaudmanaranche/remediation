@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { tokensFromConfig } from './tokens.js';
 
 describe('tokensFromConfig', () => {
@@ -17,5 +17,32 @@ describe('tokensFromConfig', () => {
     expect(t.spacing).toEqual({ 'spacing.md': 16, 'spacing.sm': 8 });
     expect(t.fontSizes).toEqual({ 'typography.sm': 14 });
     expect(t.radii).toEqual({ 'radius.sm': 4 });
+  });
+});
+
+describe('tokensFromConfig: rem/em and skipped entries', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('converts rem and em lengths at the default 16px root, so a 24px value matches 1.5rem', () => {
+    const t = tokensFromConfig({ '1.5rem': 'spacing.lg', '0.5em': 'spacing.xs', '1.25rem': 'typography.lg', '0.25rem': 'radius.sm' });
+    expect(t.spacing).toEqual({ 'spacing.lg': 24, 'spacing.xs': 8 });
+    expect(t.fontSizes).toEqual({ 'typography.lg': 20 });
+    expect(t.radii).toEqual({ 'radius.sm': 4 });
+  });
+
+  it('warns about colour and length tokens it cannot read, but stays quiet about other groups', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    tokensFromConfig({ 'oklch(60% 0.2 250)': 'colors.brand', '50%': 'radius.pill', '0 1px 2px #000': 'shadows.sm', '#fff': 'colors.white' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0][0]);
+    expect(message).toContain('colors.brand');
+    expect(message).toContain('radius.pill');
+    expect(message).not.toContain('shadows.sm');
+  });
+
+  it('does not warn when every entry is usable', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    tokensFromConfig({ '#fff': 'colors.white', '8px': 'spacing.sm' });
+    expect(warn).not.toHaveBeenCalled();
   });
 });
