@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import './dashboard.css';
 
 const orders = [
@@ -173,7 +173,7 @@ export function Dashboard() {
           <section className="card">
             <div className="tabs" role="tablist">
               {['orders', 'refunds', 'payouts'].map((t) => (
-                <button key={t} role="tab" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+                <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
                   {t[0].toUpperCase() + t.slice(1)}
                 </button>
               ))}
