@@ -1,0 +1,276 @@
+import { describe, it, expect, afterEach, afterAll } from 'vitest';
+import { scanDocument, scanElement, fixPrompt, describeElement, driftSignature, OVERLAY_ATTR } from './scan.js';
+import { tokensFromConfig } from './tokens.js';
+import { createUaDefaults } from './ua-defaults.js';
+
+const tokens = tokensFromConfig({
+  '#2563eb': 'colors.primary',
+  '#ffffff': 'colors.white',
+  '8px': 'spacing.sm',
+  '16px': 'spacing.md',
+  '24px': 'spacing.lg',
+  '14px': 'typography.sm',
+  '4px': 'radius.sm',
+});
+
+function mount(html: string): HTMLElement {
+  const host = document.createElement('div');
+  host.innerHTML = html;
+  document.body.appendChild(host);
+  return host;
+}
+const ua = createUaDefaults();
+const issues = (el: Element) => scanElement(el, tokens, window, ua);
+const props = (el: Element) => issues(el).map((i) => i.property);
+
+afterEach(() => (document.body.innerHTML = ''));
+afterAll(() => ua.dispose());
+
+describe('scanElement', () => {
+  it('accepts values that are exactly tokens', () => {
+    const host = mount(`<p style="color:#2563eb;background-color:#fff;padding:16px;margin-top:24px;border-radius:4px;font-size:14px">x</p>`);
+    expect(issues(host.firstElementChild!)).toEqual([]);
+  });
+
+  it('flags an off-token colour with the nearest token and marks a near miss', () => {
+    const host = mount(`<p style="color:#2563ec">x</p>`);
+    const [issue] = issues(host.firstElementChild!);
+    expect(issue).toMatchObject({ property: 'color', value: '#2563ec', nearMiss: true, nearest: { name: 'colors.primary', value: '#2563eb' } });
+  });
+
+  it('does not call a distant colour a near miss', () => {
+    const host = mount(`<p style="color:#ff00ff">x</p>`);
+    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', nearMiss: false });
+  });
+
+  it('flags off-scale spacing and suggests the closest step', () => {
+    const host = mount(`<div style="padding-left:17px">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([
+      { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' }, nearMiss: true },
+    ]);
+  });
+
+  it('flags radius and font-size', () => {
+    const host = mount(`<div style="border-radius:5px;font-size:15px">x</div>`);
+    expect(props(host.firstElementChild!).sort()).toEqual(['border-top-left-radius', 'font-size'].sort());
+  });
+
+  it('ignores zero, auto, transparent and unrelated values', () => {
+    const host = mount(`<div style="padding:0;margin-top:auto;background-color:transparent">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([]);
+  });
+
+  it('does not report horizontal margins (auto margins resolve to layout-dependent px)', () => {
+    const host = mount(`<div style="margin-left:13px;margin-right:13px">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([]);
+    const v = mount(`<div style="margin-top:13px">x</div>`);
+    expect(props(v.firstElementChild!)).toEqual(['margin-top']);
+  });
+
+  it('reports border colour only when there is a visible border', () => {
+    const none = mount(`<div style="border-color:#ff0000">x</div>`);
+    expect(props(none.firstElementChild!)).not.toContain('border-color');
+    const some = mount(`<div style="border:1px solid #ff0000">x</div>`);
+    expect(props(some.firstElementChild!)).toContain('border-color');
+  });
+
+  it('reports a font-size/colour once, on the element that sets it, not on every descendant', () => {
+    const host = mount(`<div style="font-size:15px;color:#ff00ff"><span>child</span></div>`);
+    const parent = host.firstElementChild!;
+    expect(props(parent)).toEqual(expect.arrayContaining(['font-size', 'color']));
+    // jsdom may or may not inherit; either way the child must not repeat the parent's value
+    expect(props(parent.firstElementChild!)).not.toContain('font-size');
+    expect(props(parent.firstElementChild!)).not.toContain('color');
+  });
+});
+
+describe('scanDocument', () => {
+  it('returns drifting elements only, with labels', () => {
+    mount(`<div><button class="cta primary" style="padding:17px">ok</button><p style="padding:16px">fine</p></div>`);
+    const drifts = scanDocument(tokens);
+    expect(drifts).toHaveLength(1);
+    expect(drifts[0].label).toBe('button.cta');
+    expect(drifts[0].issues.length).toBe(4); // padding top/right/bottom/left
+  });
+
+  it('skips the overlay itself and svg internals', () => {
+    mount(`<div ${OVERLAY_ATTR}=""><i style="padding:17px"></i></div><svg><path style="padding:17px"/></svg>`);
+    expect(scanDocument(tokens)).toEqual([]);
+  });
+});
+
+describe('describeElement / fixPrompt', () => {
+  it('labels by tag and first class', () => {
+    const host = mount(`<section class="hero big"></section><b></b>`);
+    expect(describeElement(host.children[0])).toBe('section.hero');
+    expect(describeElement(host.children[1])).toBe('b');
+  });
+
+  it('builds an agent prompt naming the component and the replacements', () => {
+    const host = mount(`<div style="padding-left:17px">x</div>`);
+    const element = host.firstElementChild!;
+    const prompt = fixPrompt({ element, label: 'div', component: 'Card', issues: issues(element) });
+    expect(prompt).toContain('`Card` component');
+    expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
+  });
+});
+
+describe('browser defaults are not drift', () => {
+  it('ignores native margins, heading sizes, link colour and button padding', () => {
+    const host = mount(`<h2>t</h2><p>p</p><a href="#">l</a><ul><li>i</li></ul><button>b</button>`);
+    for (const el of Array.from(host.children)) expect(issues(el), el.tagName).toEqual([]);
+  });
+
+  it('still flags an author override of a default', () => {
+    const host = mount(`<p style="margin-bottom:13px">p</p>`);
+    expect(props(host.firstElementChild!)).toEqual(['margin-bottom']);
+  });
+});
+
+describe('semi-transparent colours', () => {
+  it('reports a token colour used with transparency, which is not the token', () => {
+    const host = mount(`<div style="background-color:rgba(37, 99, 235, 0.5)">x</div>`);
+    expect(props(host.firstElementChild!)).toContain('background-color');
+  });
+});
+
+describe('a token set without colours', () => {
+  it('says nothing about colours instead of flagging every one', () => {
+    const noColors = tokensFromConfig({ '16px': 'spacing.md' });
+    const host = mount(`<div style="background-color:#ff00ff;color:#00ff00;border:1px solid #123456">x</div>`);
+    expect(scanElement(host.firstElementChild!, noColors).map((i) => i.property)).toEqual([]);
+  });
+});
+
+describe('borders on each side', () => {
+  it('reports an off-token colour on a side other than the top', () => {
+    const host = mount(`<div style="border-left:2px solid #ff00ff">x</div>`);
+    expect(issues(host.firstElementChild!).map((i) => [i.property, i.value])).toEqual([['border-color', '#ff00ff']]);
+  });
+
+  it('reports one border-color when every visible side shares a colour, per side when they differ', () => {
+    const same = mount(`<div style="border:1px solid #ff00ff">x</div>`);
+    expect(props(same.firstElementChild!).filter((p) => p.startsWith('border'))).toEqual(['border-color']);
+    const mixed = mount(`<div style="border-top:1px solid #ff00ff;border-bottom:1px solid #00ffff">x</div>`);
+    expect(props(mixed.firstElementChild!).filter((p) => p.startsWith('border'))).toEqual(['border-top-color', 'border-bottom-color']);
+  });
+
+  it('ignores a border colour on a side that has no visible border', () => {
+    const host = mount(`<div style="border-top:1px solid #ffffff;border-left-color:#ff00ff">x</div>`);
+    expect(props(host.firstElementChild!)).not.toContain('border-left-color');
+  });
+});
+
+describe('page-level styles', () => {
+  it('scans <html> and <body>, so an off-token page background is reported', () => {
+    document.body.style.backgroundColor = '#ff00ff';
+    try {
+      const drifts = scanDocument(tokens);
+      expect(drifts.find((d) => d.element === document.body)?.issues.map((i) => i.property)).toEqual(['background-color']);
+    } finally {
+      document.body.style.backgroundColor = '';
+    }
+  });
+
+  it('does not report the browser defaults of <body> (its 8px margin)', () => {
+    const drifts = scanDocument(tokens);
+    expect(drifts.find((d) => d.element === document.body)).toBeUndefined();
+  });
+});
+
+describe('component names from the React fiber', () => {
+  const nameOf = (type: unknown): string | undefined => {
+    const host = mount(`<p style="padding:17px">x</p>`);
+    const el = host.firstElementChild as unknown as Record<string, unknown>;
+    el.__reactFiber$test = { type: 'p', return: { type, return: null } };
+    return scanDocument(tokens).find((d) => d.element === (el as unknown as Element))?.component;
+  };
+  function Plain() {}
+  function renderFn() {}
+
+  it('reads a function component name', () => {
+    expect(nameOf(Plain)).toBe('Plain');
+  });
+
+  it('reads the name of a forwardRef wrapper from its render function', () => {
+    expect(nameOf({ $$typeof: Symbol.for('react.forward_ref'), render: renderFn })).toBe('renderFn');
+  });
+
+  it('reads the name of a memo wrapper from the component it wraps, including forwardRef inside memo', () => {
+    expect(nameOf({ $$typeof: Symbol.for('react.memo'), type: Plain })).toBe('Plain');
+    expect(nameOf({ $$typeof: Symbol.for('react.memo'), type: { $$typeof: Symbol.for('react.forward_ref'), render: renderFn } })).toBe('renderFn');
+  });
+
+  it('prefers a displayName', () => {
+    expect(nameOf({ $$typeof: Symbol.for('react.forward_ref'), render: renderFn, displayName: 'Fancy' })).toBe('Fancy');
+  });
+});
+
+describe('driftSignature', () => {
+  it('is stable for an unchanged page', () => {
+    mount(`<p style="padding:17px">x</p>`);
+    expect(driftSignature(scanDocument(tokens))).toBe(driftSignature(scanDocument(tokens)));
+  });
+
+  it('changes when the same drift moves to a replaced element', () => {
+    const host = mount(`<p style="padding:17px">x</p>`);
+    const before = driftSignature(scanDocument(tokens));
+    host.innerHTML = `<p style="padding:17px">x</p>`; // new element, identical drift
+    expect(driftSignature(scanDocument(tokens))).not.toBe(before);
+  });
+
+  it('changes when the suggested token changes', () => {
+    mount(`<p style="padding:17px">x</p>`);
+    const a = driftSignature(scanDocument(tokensFromConfig({ '16px': 'spacing.md' })));
+    const b = driftSignature(scanDocument(tokensFromConfig({ '18px': 'spacing.alt' })));
+    expect(a).not.toBe(b);
+  });
+});
+
+describe('native form controls', () => {
+  it.each(['checkbox', 'radio'])('does not report the browser-default margin of an unstyled %s input', (type) => {
+    const host = mount(`<input type="${type}">`);
+    expect(props(host.firstElementChild!)).not.toContain('margin-top');
+    expect(props(host.firstElementChild!)).not.toContain('margin-bottom');
+  });
+
+  it('still reports an author margin on a checkbox', () => {
+    const host = mount(`<input type="checkbox" style="margin-top:13px">`);
+    expect(props(host.firstElementChild!)).toContain('margin-top');
+  });
+});
+
+describe('UA defaults per input type', () => {
+  it('builds the pristine element with the same type, and caches each type separately', () => {
+    const defaults = createUaDefaults(document);
+    defaults.get('div', 16); // creates the hidden frame
+    const frames = document.querySelectorAll<HTMLIFrameElement>(`iframe[${OVERLAY_ATTR}]`);
+    const frame = frames[frames.length - 1]; // the one this instance just created
+    const built: string[] = [];
+    const real = frame.contentDocument!.createElement.bind(frame.contentDocument!);
+    frame.contentDocument!.createElement = ((name: string) => {
+      const el = real(name);
+      built.push(name);
+      return el;
+    }) as typeof document.createElement;
+
+    const text = defaults.get('input', 16);
+    const checkbox = defaults.get('input', 16, 'checkbox');
+    defaults.get('input', 16, 'checkbox'); // cached
+    expect(built).toEqual(['input', 'input']); // text once, checkbox once
+    expect(checkbox).not.toBe(text);
+    defaults.dispose();
+  });
+});
+
+describe('translucent tokens', () => {
+  it('does not flag a colour that is exactly a translucent token, and does flag a different alpha', () => {
+    const translucent = tokensFromConfig({ 'rgba(0, 0, 0, 0.1)': 'colors.shadow' });
+    const host = mount('<div style="background-color:rgba(0, 0, 0, 0.1)">x</div><div style="background-color:rgba(0, 0, 0, 0.5)">y</div>');
+    const [same, other] = Array.from(host.children);
+    expect(scanElement(same, translucent, window, ua)).toEqual([]);
+    const issue = scanElement(other, translucent, window, ua)[0];
+    expect(issue.nearest?.name).toBe('colors.shadow'); // suggests the translucent token, not plain black
+    expect(issue.nearest?.value).toBe('rgba(0, 0, 0, 0.1)');
+  });
+});
