@@ -46,6 +46,11 @@ function intersect(a: Box, b: Box): Box | null {
  * its containing block (a transformed or filtered one) and beyond, and an `absolute` one only by
  * its containing block (positioned, or transformed/filtered) and beyond. Ancestor styles/boxes are read once per
  * call, since many elements share the same ancestors.
+ *
+ * Finally the box is limited to where it can ever be seen: the page (scrollable area) for ordinary
+ * elements, the window for `fixed` ones. Content below the fold is kept (scrolling reveals it, and
+ * the number layer scrolls with the page), but an off-canvas drawer at `left: -500px`, or something
+ * past the end of the page, can never be on screen and gets no number.
  */
 export function visibleBoxes(elements: Element[], win: Window = window): (Box | null)[] {
   const cache = new Map<Element, Info>();
@@ -67,6 +72,19 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
   };
 
   const doc = win.document;
+  const root = doc.documentElement;
+  // jsdom and detached documents have no layout (scroll size 0): then there is nothing to limit to.
+  const page: Box | null =
+    root.scrollWidth > 0 && root.scrollHeight > 0
+      ? {
+          left: 0 - win.scrollX, // (not -scrollX: that is -0 when unscrolled)
+          top: 0 - win.scrollY,
+          width: Math.max(root.scrollWidth, win.innerWidth),
+          height: Math.max(root.scrollHeight, win.innerHeight),
+        }
+      : null;
+  const viewport: Box | null = win.innerWidth > 0 && win.innerHeight > 0 ? { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight } : null;
+
   return elements.map((el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) return null;
@@ -98,6 +116,14 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
         kind = pi.position;
         escaping = true;
       }
+    }
+
+    // Still `fixed` with no transformed ancestor: its containing block is the window.
+    const limit = kind === 'fixed' && escaping ? viewport : page;
+    if (limit) {
+      const next = intersect(box, limit);
+      if (!next) return null;
+      box = next;
     }
     return box;
   });
