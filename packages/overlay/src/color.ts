@@ -7,8 +7,9 @@ export interface Rgba {
 
 /**
  * Parse the colour syntaxes `getComputedStyle` and token files produce:
- * `#rgb`, `#rrggbb`, `rgb()/rgba()` (comma or space separated). Returns null for
- * anything else (named colours, `transparent` keywords, gradients, `currentcolor`).
+ * `#rgb`, `#rrggbb`, `rgb()/rgba()` (comma or space separated, number or percentage channels) and
+ * `hsl()/hsla()`. Returns null for anything else (named colours, `transparent` keywords,
+ * gradients, `currentcolor`, and the wide-gamut syntaxes `oklch()`, `lab()`, `color()`).
  */
 export function parseColor(input: string): Rgba | null {
   const value = input.trim().toLowerCase();
@@ -19,14 +20,33 @@ export function parseColor(input: string): Rgba | null {
     return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
   }
 
-  const num = String.raw`(\d+\.?\d*|\.\d+)`;
-  const fn = new RegExp(String.raw`^rgba?\(\s*${num}[\s,]+${num}[\s,]+${num}(?:\s*[,/]\s*${num}(%?))?\s*\)$`).exec(value);
-  if (fn) {
-    const alpha = fn[4] === undefined ? 1 : fn[5] ? parseFloat(fn[4]) / 100 : parseFloat(fn[4]);
-    return { r: channel(+fn[1]), g: channel(+fn[2]), b: channel(+fn[3]), a: Math.min(1, alpha) };
-  }
+  const fn = /^(rgba?|hsla?)\(([^()]*)\)$/.exec(value);
+  if (!fn) return null;
+  const parts = fn[2].trim().split(/\s*[,/]\s*|\s+/).filter(Boolean);
+  if (parts.length !== 3 && parts.length !== 4) return null;
+  const read = (part: string): { n: number; pct: boolean } | null => {
+    const m = /^([+-]?(?:\d+\.?\d*|\.\d+))(%|deg)?$/.exec(part);
+    return m ? { n: parseFloat(m[1]), pct: m[2] === '%' } : null;
+  };
+  const v = parts.map(read);
+  if (v.some((x) => x === null)) return null;
+  const [p0, p1, p2, p3] = v as { n: number; pct: boolean }[];
+  const a = p3 ? Math.min(1, Math.max(0, p3.pct ? p3.n / 100 : p3.n)) : 1;
 
-  return null;
+  if (fn[1].startsWith('rgb')) {
+    const ch = ({ n, pct }: { n: number; pct: boolean }) => channel(pct ? (n / 100) * 255 : n);
+    return { r: ch(p0), g: ch(p1), b: ch(p2), a };
+  }
+  if (!p1.pct || !p2.pct) return null; // hsl() saturation and lightness are percentages
+  const [r, g, b] = hslToRgb(((p0.n % 360) + 360) % 360, p1.n / 100, p2.n / 100);
+  return { r: channel(r), g: channel(g), b: channel(b), a };
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12;
+  const amp = Math.min(Math.max(s, 0), 1) * Math.min(l, 1 - l);
+  const f = (n: number) => (l - amp * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))) * 255;
+  return [f(0), f(8), f(4)];
 }
 
 /** Clamp to a valid 0-255 integer channel. */

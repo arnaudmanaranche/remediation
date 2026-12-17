@@ -46,3 +46,19 @@ describe('colorDistance and alpha', () => {
     expect(colorDistance(half, opaque)).toBeGreaterThan(100);
   });
 });
+
+describe('parseColor on more CSS syntaxes', () => {
+  it.each([
+    ['rgb(10% 20% 30%)', { r: 26, g: 51, b: 77, a: 1 }],
+    ['rgb(37 99 235 / 50%)', { r: 37, g: 99, b: 235, a: 0.5 }],
+    ['hsl(210, 50%, 50%)', { r: 64, g: 128, b: 191, a: 1 }],
+    ['hsl(0 100% 50% / 0.25)', { r: 255, g: 0, b: 0, a: 0.25 }],
+    ['hsla(120deg, 100%, 25%, 1)', { r: 0, g: 128, b: 0, a: 1 }],
+  ])('parses %s', (input, expected) => {
+    expect(parseColor(input)).toEqual(expected);
+  });
+
+  it.each(['oklch(60% 0.2 250)', 'lab(50% 40 59)', 'color(srgb 1 0 0)', 'hsl(0, 100, 50)', 'rgb(1 2)'])('does not claim to parse %s', (input) => {
+    expect(parseColor(input)).toBeNull();
+  });
+});
