@@ -2,18 +2,6 @@ import type { ReactElement } from 'react';
 
 /** Small stroke glyphs standing in for SF Symbols (no font/asset dependency). Decorative: aria-hidden. */
 const paths: Record<string, ReactElement> = {
-  warning: (
-    <>
-      <path d="M8 1.7l6.5 11.4a.95.95 0 0 1-.83 1.4H2.33a.95.95 0 0 1-.83-1.4z" fill="currentColor" />
-      <path d="M8 6.2v3.3M8 11.7v.1" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  check: (
-    <>
-      <circle cx="8" cy="8" r="7" fill="currentColor" />
-      <path d="M4.9 8.2l2.1 2.1 4.1-4.3" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
   tick: <path d="M3.5 8.3l3 3 6-6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />,
   xmark: <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none" />,
   copy: (

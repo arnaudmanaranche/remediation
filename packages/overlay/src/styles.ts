@@ -10,7 +10,7 @@
  */
 const LIGHT = `
   color-scheme: light;
-  --bg: rgba(246, 246, 248, 0.78);
+  --bg: rgba(246, 246, 248, 0.92);
   --bg-solid: #f6f6f8;
   --fill: rgba(120, 120, 128, 0.12);
   --fill-strong: rgba(120, 120, 128, 0.32);
@@ -19,15 +19,13 @@ const LIGHT = `
   --label2: rgba(60, 60, 67, 0.74);
   --red: #d70015;
   --red-ui: #ff3b30;
-  --green: #1c7a32;
-  --orange: #9a5700;
   --accent: #007aff;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 `;
 
 const DARK = `
   color-scheme: dark;
-  --bg: rgba(44, 44, 46, 0.74);
+  --bg: rgba(44, 44, 46, 0.92);
   --bg-solid: #2c2c2e;
   --fill: rgba(120, 120, 128, 0.24);
   --fill-strong: rgba(120, 120, 128, 0.5);
@@ -36,10 +34,8 @@ const DARK = `
   --label2: rgba(235, 235, 245, 0.7);
   --red: #ff6961;
   --red-ui: #ff453a;
-  --green: #30d158;
-  --orange: #ff9f0a;
   --accent: #0a84ff;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 `;
 
 export const OVERLAY_CSS = `
@@ -72,24 +68,25 @@ export const OVERLAY_CSS = `
 .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Outlines drawn over the page */
-.rem-pin { position: fixed; border-radius: 6px; outline: 2px solid var(--red-ui); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red-ui) 18%, transparent); pointer-events: none; }
-.rem-pin[data-active="true"] { outline-width: 3px; background: color-mix(in srgb, var(--red-ui) 10%, transparent); }
+/* A thin outline for every drift; the badge and a faint tint only for the one you are on. */
+.rem-pin { position: fixed; border-radius: 4px; outline: 1px solid color-mix(in srgb, var(--red-ui) 80%, transparent); pointer-events: none; }
+.rem-pin[data-active="true"] { outline: 2px solid var(--red-ui); background: color-mix(in srgb, var(--red-ui) 7%, transparent); }
 .rem-badge {
-  position: absolute; top: -10px; left: -10px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  position: absolute; top: -8px; left: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   display: flex; align-items: center; justify-content: center; pointer-events: auto;
-  background: #d70015; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 1px 4px rgba(0, 0, 0, 0.3);
+  background: var(--label); color: var(--bg-solid); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 /* Dock: panel + pill */
 .rem-dock { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); pointer-events: none; }
 .rem-panel, .rem-pill {
   pointer-events: auto; background: var(--panel-bg);
-  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   box-shadow: 0 0 0 0.5px var(--line), var(--shadow);
 }
 .rem-panel {
-  width: 440px; max-width: 100%; max-height: min(540px, calc(100vh - 96px)); border-radius: 14px;
+  width: 440px; max-width: 100%; max-height: min(540px, calc(100vh - 96px)); border-radius: 12px;
   display: flex; flex-direction: column; overflow: hidden;
 }
 .rem-head { display: flex; align-items: center; gap: 8px; padding: 12px 8px 10px 16px; border-bottom: 0.5px solid var(--line); }
@@ -113,40 +110,41 @@ export const OVERLAY_CSS = `
 .rem-row { padding: 10px; border-radius: 10px; }
 .rem-row[data-active="true"] { background: var(--fill); }
 .rem-row-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-.rem-num { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #d70015; color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rem-num { flex: none; min-width: 16px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rem-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rem-name b { font-weight: 600; }
 .rem-name span { color: var(--muted); }
-.rem-copy { flex: none; display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: var(--fill); color: var(--label); }
-.rem-copy:hover { background: var(--fill-strong); }
-.rem-copy[data-state="done"] { color: var(--green); }
+/* Quiet until you are on the row (hover, keyboard focus, or selected); still focusable when hidden. */
+.rem-copy { flex: none; display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--muted); opacity: 0; }
+.rem-row:hover .rem-copy, .rem-row:focus-within .rem-copy, .rem-row[data-active="true"] .rem-copy, .rem-copy[data-state] { opacity: 1; }
+.rem-copy:hover { background: var(--fill-strong); color: var(--label); }
 .rem-copy[data-state="failed"] { color: var(--red); }
 
-.rem-issues { margin: 4px 0 0 28px; }
+.rem-issues { margin: 2px 0 0 24px; }
 .rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 0; }
 .rem-prop { font-size: 12px; color: var(--muted); }
 .rem-vals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
-.rem-from { color: var(--red); }
-.rem-to { color: var(--green); }
-.rem-to small { color: var(--muted); font: inherit; }
+/* What it is now is quiet; what to use is the primary reading. Weight and neutrals, not red/green. */
+.rem-from { color: var(--muted); }
+.rem-to { color: var(--label); font-weight: 500; }
+.rem-to small { color: var(--muted); font: inherit; font-weight: 400; }
 .rem-arrow { color: var(--muted); }
-.rem-swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 0.5px rgba(128, 128, 128, 0.7); }
-.rem-chip { font-size: 11px; font-weight: 500; line-height: 16px; padding: 0 6px; border-radius: 8px; background: var(--fill); color: var(--orange); }
+.rem-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 0.5px rgba(128, 128, 128, 0.7); }
+.rem-near { font-size: 12px; color: var(--muted); }
 
 .rem-empty { padding: 28px 16px 32px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.rem-empty svg { color: var(--green); margin-bottom: 4px; }
-.rem-empty b { font-weight: 600; font-size: 14px; }
+.rem-empty svg { color: var(--muted); margin-bottom: 4px; }
+.rem-empty b { font-weight: 600; }
 .rem-empty p { color: var(--muted); }
 
-.rem-pill { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 11px; border-radius: 16px; font-weight: 500; }
-.rem-pill[data-status="drift"] svg { color: var(--red); }
-.rem-pill[data-status="clean"] svg { color: var(--green); }
+.rem-pill { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px; }
+.rem-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-strong); }
+.rem-pill[data-status="drift"] .rem-dot { background: var(--red-ui); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rem-panel { animation: rem-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .rem-panel { animation: rem-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
   .rem-pill, .rem-row, .rem-iconbtn, .rem-copy, .rem-pin { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
   .rem-switch input, .rem-switch input::before { transition: background-color 0.16s, transform 0.16s; }
-  .rem-pill:active { transform: scale(0.97); }
 }
-@keyframes rem-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes rem-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 `;

@@ -54,6 +54,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const pillRef = useRef<HTMLButtonElement>(null);
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
   const panelId = useId();
+  const driftsRef = useRef<Drift[]>([]);
+  driftsRef.current = drifts;
 
   useEffect(() => () => defaultsRef.current?.dispose(), []);
 
@@ -112,6 +114,29 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     };
   }, [rescan]);
 
+  // Pointing at a flagged element on the page makes it the active one (shows its badge), so
+  // the page can stay free of badges until you look at something.
+  useEffect(() => {
+    let raf = 0;
+    const onMove = (event: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const target = event.target as Node | null;
+        if (!target || rootRef.current?.contains(target)) return; // on the overlay: keep the current one
+        let hit: Drift | undefined;
+        for (const d of driftsRef.current) {
+          if (d.element.contains(target) && (!hit || hit.element.contains(d.element))) hit = d; // innermost
+        }
+        setActive(hit?.element ?? null);
+      });
+    };
+    document.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('pointermove', onMove);
+    };
+  }, []);
+
   const copyPrompt = async (drift: Drift, index: number) => {
     let status: 'done' | 'failed' = 'done';
     try {
@@ -166,14 +191,16 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                 data-active={active === drift.element}
                 style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
               >
-                <button
-                  type="button"
-                  className="rem-badge"
-                  aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
-                  onClick={() => select(drift)}
-                >
-                  {i + 1}
-                </button>
+                {active === drift.element && (
+                  <button
+                    type="button"
+                    className="rem-badge"
+                    aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
+                    onClick={() => select(drift)}
+                  >
+                    {i + 1}
+                  </button>
+                )}
               </div>
             );
           })}
@@ -201,7 +228,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
 
               {drifts.length === 0 ? (
                 <div className="rem-empty">
-                  <Glyph name="check" size={28} />
+                  <Glyph name="tick" size={20} />
                   <b>No drift</b>
                   <p>Everything on screen uses a design token.</p>
                 </div>
@@ -255,7 +282,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
             aria-controls={open ? panelId : undefined}
             onClick={() => setOpen((o) => !o)}
           >
-            <Glyph name={status === 'clean' ? 'check' : 'warning'} size={15} />
+            <i className="rem-dot" aria-hidden="true" />
             <span aria-live="polite">{total === 0 ? 'No drift' : plural(total, 'drift', 'drifts')}</span>
           </button>
         </div>
@@ -283,7 +310,7 @@ function IssueRow({ issue }: { issue: Issue }): ReactElement {
             <span className="rem-mono rem-to">
               {issue.nearest.name} <small>{issue.nearest.value}</small>
             </span>
-            {issue.nearMiss && <span className="rem-chip">Near miss</span>}
+            {issue.nearMiss && <span className="rem-near">near miss</span>}
           </>
         )}
       </span>
