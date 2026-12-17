@@ -479,6 +479,27 @@ describe('<Remediation />', () => {
       rect.mockRestore();
     });
 
+    it('lets keyboard users target one member: focus does what hover does', async () => {
+      const rect = withLayout();
+      const container = await render(list);
+      await act(async () => { container.querySelector<HTMLElement>('.rem-more-toggle')!.click(); });
+      const members = Array.from(container.querySelectorAll<HTMLElement>('.rem-member'));
+      expect(members.every((m) => m.tabIndex === 0)).toBe(true);
+
+      await act(async () => { members[1].focus(); });
+      expect(document.activeElement).toBe(members[1]);
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1); // just that element, not all three
+
+      await act(async () => { members[2].focus(); }); // moving between members retargets without dropping the row
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1);
+      expect(container.querySelector('.rem-row')!.getAttribute('data-active')).toBe('true');
+
+      await act(async () => { members[2].blur(); });
+      expect(document.querySelector('.rem-pin')).toBeNull();
+      expect(container.querySelector('.rem-row')!.getAttribute('data-active')).toBe('false');
+      rect.mockRestore();
+    });
+
     it('counts hidden places, not hidden names, in "+N more"', async () => {
       // Seven components with two elements each: two names are shown, five names hidden, but they stand for ten places.
       const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'];
