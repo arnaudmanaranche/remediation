@@ -25,3 +25,15 @@ describe('toHex / colorDistance', () => {
     expect(colorDistance(parseColor('#000')!, parseColor('#fff')!)).toBeGreaterThan(400);
   });
 });
+
+describe('parseColor on out-of-range or malformed channels', () => {
+  it('clamps channels to 0-255 so toHex never produces an invalid colour', () => {
+    expect(parseColor('rgb(300, 0, 0)')).toMatchObject({ r: 255, g: 0, b: 0 });
+    expect(toHex({ r: 300, g: -5, b: 18, a: 1 })).toBe('#ff0012');
+  });
+
+  it('rejects numbers that are not numbers instead of producing NaN', () => {
+    expect(parseColor('rgb(1.2.3, 0, 0)')).toBeNull();
+    expect(parseColor('rgb(., 0, 0)')).toBeNull();
+  });
+});
