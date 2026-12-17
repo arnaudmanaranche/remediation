@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { placeBadges, type Box } from './badges.js';
+import { badgeWidth, placeBadges, type Box } from './badges.js';
 import { visibleBoxes } from './clip.js';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
@@ -251,7 +251,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   // Only what is actually on screen: an item scrolled out of a list/overflow box gets no number.
   const visible = measuring ? visibleBoxes(drifts.map((d) => d.element)) : [];
   const badgePositions = measuring
-    ? placeBadges(drifts.map((d, i) => (d.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)))
+    ? placeBadges(
+        drifts.map((d, i) => (d.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)),
+        drifts.map((_, i) => badgeWidth(String(i + 1)))
+      )
     : [];
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
   const status = total === 0 ? 'clean' : 'drift';
