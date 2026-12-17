@@ -14,6 +14,7 @@ const LIGHT = `
   --bg-solid: #f6f6f8;
   --fill: rgba(120, 120, 128, 0.12);
   --fill-strong: rgba(120, 120, 128, 0.32);
+  --switch-off: #86868b; /* 3.3:1 against --bg-solid (WCAG 1.4.11 non-text contrast) */
   --sep: rgba(60, 60, 67, 0.26);
   --label: #1d1d1f;
   --label2: rgba(60, 60, 67, 0.74);
@@ -29,6 +30,7 @@ const DARK = `
   --bg-solid: #2c2c2e;
   --fill: rgba(120, 120, 128, 0.24);
   --fill-strong: rgba(120, 120, 128, 0.5);
+  --switch-off: #7a7a80; /* 3.3:1 against --bg-solid */
   --sep: rgba(84, 84, 88, 0.7);
   --label: #f5f5f7;
   --label2: rgba(235, 235, 245, 0.7);
@@ -97,7 +99,7 @@ export const OVERLAY_CSS = `
 .rem-switch { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-height: 28px; }
 .rem-switch input {
   appearance: none; -webkit-appearance: none; margin: 0; position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px;
-  background: var(--fill-strong); cursor: default;
+  background: var(--switch-off); cursor: default;
 }
 .rem-switch input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 .rem-switch input:checked { background: var(--accent); }
