@@ -468,6 +468,31 @@ describe('<Remediation />', () => {
       rect.mockRestore();
     });
 
+    it('keeps a number for an element in the far corner inside the window, not just off the top-left', async () => {
+      const size = (w: number, h: number) => {
+        Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });
+        Object.defineProperty(window, 'innerHeight', { value: h, configurable: true });
+      };
+      size(1000, 600);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 995, y: 595, left: 995, top: 595, right: 1095, bottom: 625, width: 100, height: 30, toJSON: () => ({}),
+      });
+      try {
+        await render(
+          <>
+            <div style={{ position: 'fixed', paddingLeft: '17px' }}>corner</div>
+            <Remediation tokens={tokens} />
+          </>
+        );
+        const badge = document.querySelector<HTMLElement>('.rem-pinlayer .rem-badge')!;
+        // Unclamped it would sit at 987,587 (8px up-left of the visible 5x5 corner), its 18px box hanging off the window.
+        expect(badge.style.left).toBe('980px'); // 1000 - 18 - 2
+        expect(badge.style.top).toBe('580px'); // 600 - 18 - 2
+      } finally {
+        size(1024, 768);
+      }
+    });
+
     // A sticky element scrolls with the page until it sticks, then stays: it needs the viewport layer too, and so
     // does anything inside a sticky/fixed bar (the ancestor decides, not the element itself).
     it.each([

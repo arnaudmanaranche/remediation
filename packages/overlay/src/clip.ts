@@ -38,6 +38,25 @@ function intersect(a: Box, b: Box): Box | null {
 }
 
 /**
+ * Where something can ever be seen, in viewport coordinates: the whole scrollable page, and the
+ * window. `null` when the document has no layout (jsdom, detached documents): nothing to limit to.
+ */
+export function viewLimits(win: Window = window): { page: Box | null; viewport: Box | null } {
+  const root = win.document.documentElement;
+  const page: Box | null =
+    root.scrollWidth > 0 && root.scrollHeight > 0
+      ? {
+          left: 0 - win.scrollX, // (not -scrollX: that is -0 when unscrolled)
+          top: 0 - win.scrollY,
+          width: Math.max(root.scrollWidth, win.innerWidth),
+          height: Math.max(root.scrollHeight, win.innerHeight),
+        }
+      : null;
+  const viewport: Box | null = win.innerWidth > 0 && win.innerHeight > 0 ? { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight } : null;
+  return { page, viewport };
+}
+
+/**
  * The part of each element that is actually on screen: its box intersected with every ancestor
  * that clips it (scroll containers and `overflow: hidden`). `null` when none of it is visible, so
  * the overlay doesn't put a number over unrelated content for an item scrolled out of a list.
@@ -72,18 +91,7 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
   };
 
   const doc = win.document;
-  const root = doc.documentElement;
-  // jsdom and detached documents have no layout (scroll size 0): then there is nothing to limit to.
-  const page: Box | null =
-    root.scrollWidth > 0 && root.scrollHeight > 0
-      ? {
-          left: 0 - win.scrollX, // (not -scrollX: that is -0 when unscrolled)
-          top: 0 - win.scrollY,
-          width: Math.max(root.scrollWidth, win.innerWidth),
-          height: Math.max(root.scrollHeight, win.innerHeight),
-        }
-      : null;
-  const viewport: Box | null = win.innerWidth > 0 && win.innerHeight > 0 ? { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight } : null;
+  const { page, viewport } = viewLimits(win);
 
   return elements.map((el) => {
     const r = el.getBoundingClientRect();

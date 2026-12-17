@@ -1,7 +1,7 @@
 import { createPortal, flushSync } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { badgeWidth, placeBadges, type Box, type Position } from './badges.js';
-import { occludedFlags, pinnedFlags, visibleBoxes } from './clip.js';
+import { badgeWidth, clampBadge, placeBadges, type Box, type Position } from './badges.js';
+import { occludedFlags, pinnedFlags, viewLimits, visibleBoxes } from './clip.js';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
@@ -40,7 +40,7 @@ function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
 }
 
 const PIN_GROW = 2; // px the outline sits outside the element
-const EDGE = 2; // keep numbers this far from the page/viewport edge so they are never cut off
+const EDGE = 2; // keep numbers this far from every page/viewport edge so they are never cut off
 const VIEWPORT_ORIGIN = { left: 0, top: 0 };
 
 // useLayoutEffect warns when it is called during a server render (React 18), where it does nothing.
@@ -261,6 +261,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const pinned = measuring ? pinnedFlags(elements) : [];
   // Something else on top (a modal backdrop, an open menu): don't number what you can't see.
   const covered = measuring ? occludedFlags(elements, visible, `[${OVERLAY_ATTR}]`) : [];
+  const limits = measuring ? viewLimits() : { page: null, viewport: null };
   const badgePositions: (Position | null)[] = members.map(() => null);
   const originOf = (i: number) => (pinned[i] ? VIEWPORT_ORIGIN : origin);
   for (const wantPinned of [false, true]) {
@@ -269,9 +270,12 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       idx.map((i) => (elements[i].isConnected && visible[i] && !covered[i] ? toLayer(visible[i]!, originOf(i)) : null)),
       idx.map((i) => badgeWidth(String(members[i].n)))
     );
+    // What the layer can show: the page for the document layer, the window for the viewport layer.
+    const limit = measuring ? (wantPinned ? limits.viewport : limits.page) : null;
+    const bounds = limit && toLayer(limit, wantPinned ? VIEWPORT_ORIGIN : origin);
     idx.forEach((i, k) => {
       const p = placed[k];
-      badgePositions[i] = p && { x: Math.max(p.x, EDGE), y: Math.max(p.y, EDGE) };
+      badgePositions[i] = p && clampBadge(p, badgeWidth(String(members[i].n)), bounds, EDGE);
     });
   }
   // A finding on many elements shows its number once; the other members are quiet dots.
