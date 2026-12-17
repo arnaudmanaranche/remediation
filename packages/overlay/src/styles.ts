@@ -147,16 +147,11 @@ ${ROOT} .rem-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; back
 ${ROOT} .rem-pill[data-status="drift"] .rem-dot { background: var(--mark); }
 
 @media (prefers-reduced-motion: no-preference) {
-  ${ROOT} .rem-panel { animation: rem-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
+  ${ROOT} .rem-panel { animation: remediation-overlay-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
   ${ROOT} .rem-pill, ${ROOT} .rem-row, ${ROOT} .rem-iconbtn, ${ROOT} .rem-copy { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
-  ${ROOT} .rem-pin { transition: outline-color 0.18s ease-out, outline-width 0.18s ease-out, background-color 0.18s ease-out; animation: rem-fade 0.22s ease-out; }
+  ${ROOT} .rem-pin { transition: outline-color 0.18s ease-out, outline-width 0.18s ease-out, background-color 0.18s ease-out; animation: remediation-overlay-fade 0.22s ease-out; }
   ${ROOT} .rem-switch input, ${ROOT} .rem-switch input::before { transition: background-color 0.16s, transform 0.16s; }
 }
-@keyframes rem-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rem-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-/* Keep last: it overrides the panel's blur, and equal-specificity rules are decided by order. */
-@media (prefers-reduced-transparency: reduce) {
-  ${ROOT} { --panel-bg: var(--bg-solid); }
-  ${ROOT} .rem-panel, ${ROOT} .rem-pill { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+@keyframes remediation-overlay-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes remediation-overlay-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 `;
