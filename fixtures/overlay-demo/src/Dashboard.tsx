@@ -116,6 +116,7 @@ export function Dashboard() {
   const [tab, setTab] = useState('orders');
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState(false);
+  const menuId = useId();
 
   return (
     <div className="dash">
@@ -150,10 +151,11 @@ export function Dashboard() {
             </div>
             <div className="actions">
               <button className="btn ghost">Export</button>
-              <button className="btn" onClick={() => setMenu((m) => !m)}>More ▾</button>
+              {/* A disclosure, not an ARIA menu: plain links, no arrow-key navigation to promise. */}
+              <button className="btn" aria-expanded={menu} aria-controls={menuId} onClick={() => setMenu((m) => !m)}>More ▾</button>
               <button className="btn primary" onClick={() => setModal(true)}>Refund…</button>
               {menu && (
-                <div className="menu" role="menu">
+                <div className="menu" id={menuId}>
                   <a href="#">Download CSV</a>
                   <a href="#">Schedule report</a>
                   <a href="#">Share link</a>
