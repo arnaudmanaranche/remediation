@@ -88,7 +88,7 @@ ${ROOT} .rem-badge {
 ${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: #1d1d1f; }
 
 /* Dock: panel + pill */
-${ROOT} .rem-layer.rem-root { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; }
+${ROOT} .rem-layer.rem-root { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; z-index: 2147483646; /* just under the dock (…47), so numbers never draw over the panel */ }
 ${ROOT} .rem-dock { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); pointer-events: none; }
 ${ROOT} .rem-panel, ${ROOT} .rem-pill {
   pointer-events: auto; background: var(--panel-bg);

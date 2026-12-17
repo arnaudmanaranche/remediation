@@ -73,4 +73,11 @@ describe('overlay palette', () => {
       expect(OVERLAY_CSS).toMatch(new RegExp(`animation(?:-name)?: ${name}(?![\\w-])`));
     }
   });
+
+  it('keeps the page layer just under the dock, so numbers cannot cover the panel or steal its clicks', () => {
+    const root = Number(/\.rem-root \{[^}]*z-index: (\d+)/.exec(OVERLAY_CSS)?.[1]);
+    const layer = Number(/\.rem-layer\.rem-root \{[^}]*z-index: (\d+)/.exec(OVERLAY_CSS)?.[1]);
+    expect(root).toBeGreaterThan(0);
+    expect(layer).toBeLessThan(root);
+  });
 });
