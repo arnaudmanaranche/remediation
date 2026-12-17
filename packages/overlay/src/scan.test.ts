@@ -358,12 +358,13 @@ describe('groupDrifts', () => {
   it('says "and N more" in places, not in distinct names, in the prompt', () => {
     // Seven names with two elements each: six are listed, one name is hidden, but it stands for two places.
     const members = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((c) =>
-      Array.from({ length: 2 }, () => drift('<li class="a" style="padding-left:17px"></li>', c))
+      // distinct elements per component, so the group is described by component names, not by element labels
+      Array.from({ length: 2 }, () => drift(`<li class="a-${c}" style="padding-left:17px"></li>`, c))
     );
     const [group] = groupDrifts(members);
     expect(group.drifts).toHaveLength(14);
     expect(group.affected).toHaveLength(7);
-    expect(placesBeyond(group, 6)).toBe(2);
+    expect(placesBeyond(group.affected, 6)).toBe(2);
     const prompt = fixPrompt(group);
     expect(prompt).toContain('14 places:');
     expect(prompt).toContain(', and 2 more'); // one hidden name = two places, not "1 more"

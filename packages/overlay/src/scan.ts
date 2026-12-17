@@ -283,6 +283,14 @@ export interface Group {
   issues: Issue[];
   /** Who is affected: component name (or element label) and how many, most frequent first. */
   affected: { name: string; count: number }[];
+  /** Which elements, by label (`a`, `li.item`) and how many, most frequent first. */
+  labels: { name: string; count: number }[];
+}
+
+function tally(list: { name: string; count: number }[], name: string): void {
+  const entry = list.find((a) => a.name === name);
+  if (entry) entry.count++;
+  else list.push({ name, count: 1 });
 }
 
 const issueKey = (i: Issue) => [i.property, i.value, i.nearest?.name ?? ''].join('\u0000');
@@ -297,22 +305,23 @@ export function groupDrifts(drifts: Drift[]): Group[] {
     const key = drift.issues.map(issueKey).sort().join('\u0001');
     let group = groups.get(key);
     if (!group) {
-      group = { key, drifts: [], issues: drift.issues, affected: [] };
+      group = { key, drifts: [], issues: drift.issues, affected: [], labels: [] };
       groups.set(key, group);
     }
     group.drifts.push(drift);
-    const name = drift.component ?? drift.label;
-    const entry = group.affected.find((a) => a.name === name);
-    if (entry) entry.count++;
-    else group.affected.push({ name, count: 1 });
+    tally(group.affected, drift.component ?? drift.label);
+    tally(group.labels, drift.label);
   }
-  for (const group of groups.values()) group.affected.sort((a, b) => b.count - a.count); // stable: ties keep first-seen order
+  for (const group of groups.values()) {
+    group.affected.sort((a, b) => b.count - a.count); // stable: ties keep first-seen order
+    group.labels.sort((a, b) => b.count - a.count);
+  }
   return [...groups.values()];
 }
 
-/** How many places (elements, not distinct names) the group's names after the first `shown` stand for. */
-export function placesBeyond(group: Group, shown: number): number {
-  return group.affected.slice(shown).reduce((sum, a) => sum + a.count, 0);
+/** How many places (elements, not distinct names) the entries after the first `shown` stand for. */
+export function placesBeyond(list: readonly { count: number }[], shown: number): number {
+  return list.slice(shown).reduce((sum, a) => sum + a.count, 0);
 }
 
 /** A prompt a developer can paste into a coding agent. */
@@ -322,10 +331,13 @@ export function fixPrompt(group: Group): string {
   if (group.drifts.length === 1) {
     where = first.component ? `the \`${first.component}\` component (rendered as \`${first.label}\`)` : `the element \`${first.label}\``;
   } else {
-    const listed = group.affected.slice(0, 6);
-    const shown = listed.map((a) => (a.count > 1 ? `\`${a.name}\` ×${a.count}` : `\`${a.name}\``));
-    const more = placesBeyond(group, listed.length);
-    where = `${group.drifts.length} places: ${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}`;
+    const byElement = group.labels.length <= 2;
+    const list = byElement ? group.labels : group.affected;
+    const shown = list.slice(0, 6).map((a) => (a.count > 1 ? `\`${a.name}\` ×${a.count}` : `\`${a.name}\``));
+    const more = placesBeyond(list, 6);
+    const components = [...new Set(group.drifts.map((d) => d.component).filter(Boolean))];
+    const inside = byElement && components.length > 0 ? ` in ${components.slice(0, 3).map((c) => `\`${c}\``).join(', ')}` : '';
+    where = `${group.drifts.length} places: ${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}${inside}`;
   }
   const lines = group.issues.map((i) =>
     i.nearest

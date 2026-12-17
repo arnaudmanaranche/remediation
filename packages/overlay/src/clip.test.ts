@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { visibleBoxes } from './clip.js';
+import { visibleBoxes, pinnedFlags, occludedFlags } from './clip.js';
 
 // jsdom has no layout, so give elements their geometry by hand.
 function place(el: Element, box: { left: number; top: number; width: number; height: number }, client?: { w: number; h: number }) {
@@ -227,5 +227,59 @@ describe('visibleBoxes', () => {
       document.body.innerHTML = '';
       expect(visibleBoxes([at({ left: 950, top: 10, width: 100, height: 40 }, 'position:fixed')])[0]).toEqual({ left: 950, top: 10, width: 50, height: 40 });
     });
+  });
+});
+
+describe('pinnedFlags', () => {
+  it('flags fixed and sticky elements and anything inside them, not ordinary ones', () => {
+    const host = mount(`
+      <div id="plain"><i id="a"></i></div>
+      <header id="bar" style="position:sticky"><i id="b"></i></header>
+      <div id="toast" style="position:fixed"></div>
+      <div style="position:relative"><i id="c"></i></div>`);
+    const q = (s: string) => host.querySelector(s)!;
+    expect(pinnedFlags([q('#a'), q('#b'), q('#bar'), q('#toast'), q('#c')])).toEqual([false, true, true, true, false]);
+  });
+});
+
+describe('occludedFlags', () => {
+  const box = { left: 10, top: 10, width: 20, height: 20 };
+  const ignore = '[data-remediation-overlay]';
+  afterEach(() => {
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+  });
+  const stackAt = (stack: Element[]) => {
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => stack;
+  };
+
+  it('is covered by an unrelated element on top (modal backdrop), not by itself, a descendant or an ancestor', () => {
+    const host = mount('<section id="a"><b id="child"></b></section><div id="backdrop"></div>');
+    const [a, child, backdrop] = ['#a', '#child', '#backdrop'].map((s) => host.querySelector(s)!);
+
+    stackAt([backdrop, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([true]);
+    stackAt([a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+    stackAt([child, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]); // descendant on top
+    stackAt([host, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]); // ancestor on top (e.g. pointer-events: none)
+  });
+
+  it('ignores the overlay’s own elements when looking for what is on top', () => {
+    const host = mount('<p id="a"></p><div id="ours" data-remediation-overlay=""></div>');
+    const [a, ours] = ['#a', '#ours'].map((s) => host.querySelector(s)!);
+    stackAt([ours, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+  });
+
+  it('cannot tell for a point outside the viewport, for no box, or without elementsFromPoint', () => {
+    const host = mount('<p id="a"></p><div id="other"></div>');
+    const [a, other] = ['#a', '#other'].map((s) => host.querySelector(s)!);
+    stackAt([other]);
+    expect(occludedFlags([a], [{ left: -500, top: 10, width: 20, height: 20 }], ignore)).toEqual([false]);
+    expect(occludedFlags([a], [null], ignore)).toEqual([false]);
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
   });
 });
