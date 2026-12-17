@@ -62,3 +62,23 @@ describe('parseColor on more CSS syntaxes', () => {
     expect(parseColor(input)).toBeNull();
   });
 });
+
+describe('parseColor separators', () => {
+  it.each([
+    'rgb(1,,2,3)', 'rgb(,1,2,3)', 'rgb(1,2,3,)', 'rgb(1 2, 3)', 'rgb(1, 2 3)', 'rgb(1,2,3 / 0.5)',
+    'rgb(1 2 3,)', 'rgb(1 2)', 'rgb(1 2 3 4 5)', 'rgb(1 / 0.5 2 3)', 'hsl(210,,50%,50%)',
+  ])('rejects malformed %s instead of reading it as a colour', (value) => {
+    expect(parseColor(value)).toBeNull();
+  });
+
+  it.each([
+    ['rgb(1, 2, 3)', { r: 1, g: 2, b: 3, a: 1 }],
+    ['rgba(1,2,3,0.5)', { r: 1, g: 2, b: 3, a: 0.5 }],
+    ['rgb(1 2 3)', { r: 1, g: 2, b: 3, a: 1 }],
+    ['rgb(1 2 3 / 0.5)', { r: 1, g: 2, b: 3, a: 0.5 }],
+    ['rgb(1 2 3/50%)', { r: 1, g: 2, b: 3, a: 0.5 }],
+  ])('still reads valid %s', (value, expected) => {
+    expect(parseColor(value)).toEqual(expected);
+  });
+});
+
