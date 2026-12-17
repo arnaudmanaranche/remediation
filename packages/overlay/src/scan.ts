@@ -329,7 +329,11 @@ export function fixPrompt(group: Group): string {
     const shown = list.slice(0, 6).map((a) => (a.count > 1 ? `\`${a.name}\` ×${a.count}` : `\`${a.name}\``));
     const more = placesBeyond(list, 6);
     const components = [...new Set(group.drifts.map((d) => d.component).filter(Boolean))];
-    const inside = byElement && components.length > 0 ? ` in ${components.slice(0, 3).map((c) => `\`${c}\``).join(', ')}` : '';
+    const hiddenComponents = Math.max(0, components.length - 3);
+    const inside =
+      byElement && components.length > 0
+        ? ` in ${components.slice(0, 3).map((c) => `\`${c}\``).join(', ')}${hiddenComponents > 0 ? `, and ${hiddenComponents} more ${hiddenComponents === 1 ? 'component' : 'components'}` : ''}`
+        : '';
     where = `${group.drifts.length} places: ${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}${inside}`;
   }
   const lines = group.issues.map((i) =>
