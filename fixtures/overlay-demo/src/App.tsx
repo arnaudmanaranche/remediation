@@ -104,6 +104,13 @@ export function App() {
         <PrimaryButton>Save</PrimaryButton>
       </Card>
 
+      {/* A long page, to check that the overlay's numbers stay glued to their elements while scrolling. */}
+      <div style={{ height: 1000 }} aria-hidden="true" />
+
+      <Card title="Far below the fold">
+        <p style={{ marginTop: 0, color: '#6b7280' /* drift: gray500 is #71717a */ }}>Scroll fast: its number should not trail behind.</p>
+      </Card>
+
       <Card title="Drifting">
         <p style={{ marginTop: 0, color: '#6b7280' /* drift: gray500 is #71717a */ }}>
           Open the overlay panel (bottom right) to see what is off and what it should be.

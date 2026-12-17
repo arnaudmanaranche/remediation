@@ -34,13 +34,15 @@ no motion under Reduce Motion, >=24px controls, keyboard + `aria` support. Style
 `packages/overlay/src/styles.ts` (scoped under `.rem-root`; the reset uses `:where()` so classes win).
 Quiet by design (Operate-mode tool): colour appears only where something is wrong (a status dot, swatches, and amber on the active item).
 Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
-matching its panel row; hovering/focusing either turns both amber and outlines only that element
-(2px off, copying its corner radii). Row actions reveal on hover/focus. Hovering a row, or keyboard
-focus on its controls, **previews** every suggested token on the real element; hovering one line
-previews just that one (lines are not focusable, so keyboard users preview the whole row). The
-preview is inline `!important`; afterwards the `style` attribute is restored (`preview-style.ts`:
-the original, plus any inline change the app made while previewing). Hover and focus each hold the
-preview, so it stays until both end. Rescans are paused while previewing. Demo: `?appearance=dark|light`.
+matching its panel row, in an `absolute` layer portalled into `<body>` (so the browser scrolls it with the
+page: a `fixed` layer chased by a scroll handler visibly lags; positions are measured relative to the layer's
+own origin); hovering/focusing either turns both amber and outlines only that element
+(2px off, copying its corner radii). Row actions reveal on hover/focus. Hovering a row, or keyboard focus on its controls, **previews** every suggested
+token on the real element; hovering one line previews just that one (lines are not focusable, so
+keyboard users preview the whole row). The preview is inline `!important`; afterwards the `style`
+attribute is restored (`preview-style.ts`: the original, plus any inline change the app made while
+previewing). Hover and focus each hold the preview, so it stays until both end. Rescans are paused
+while previewing. Demo: `?appearance=dark|light`.
 
 - Build: `pnpm --filter './packages/overlay' run build`
 - Test: `pnpm --filter './packages/overlay' run test` (vitest + jsdom)

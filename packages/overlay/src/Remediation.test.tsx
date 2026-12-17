@@ -255,12 +255,12 @@ describe('<Remediation />', () => {
       );
       expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
 
-      const badges = Array.from(container.querySelectorAll('.rem-badge'));
+      const badges = Array.from(document.querySelectorAll('.rem-badge'));
       expect(badges.map((b) => b.textContent)).toEqual(['1', '2']);
       expect(badges[0].getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
       expect(badges[0].getAttribute('tabindex')).toBe('-1');
       expect(Array.from(container.querySelectorAll('.rem-num')).map((n) => n.textContent)).toEqual(['1', '2']);
-      expect(container.querySelector('.rem-pin')).toBeNull();
+      expect(document.querySelector('.rem-pin')).toBeNull();
     });
 
     it('links a panel row and its page number: hovering either activates both, and only the active one is outlined', async () => {
@@ -272,21 +272,36 @@ describe('<Remediation />', () => {
           <Remediation tokens={tokens} defaultOpen />
         </>
       );
-      const [badge1, badge2] = Array.from(container.querySelectorAll<HTMLElement>('.rem-badge'));
+      const [badge1, badge2] = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
       const [row1] = Array.from(container.querySelectorAll('.rem-row'));
 
       await mouse(row1, 'mouseover');
       expect(badge1.dataset.active).toBe('true');
       expect(badge2.dataset.active).toBe('false');
-      expect(container.querySelectorAll('.rem-pin')).toHaveLength(1);
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1);
       await mouse(row1, 'mouseout');
-      expect(container.querySelector('.rem-pin')).toBeNull();
+      expect(document.querySelector('.rem-pin')).toBeNull();
 
       await mouse(badge2, 'mouseover');
       expect(container.querySelectorAll('.rem-row')[1].getAttribute('data-active')).toBe('true');
-      expect(container.querySelectorAll('.rem-pin')).toHaveLength(1);
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1);
       await mouse(badge2, 'mouseout');
-      expect(container.querySelector('.rem-pin')).toBeNull();
+      expect(document.querySelector('.rem-pin')).toBeNull();
+    });
+
+    it('lives in the document layer (so the browser scrolls it with the page), outside the app tree and not scanned', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const layer = document.querySelector<HTMLElement>('.rem-layer')!;
+      expect(layer.parentElement).toBe(document.body);
+      expect(container.contains(layer)).toBe(false);
+      expect(layer.hasAttribute('data-remediation-overlay')).toBe(true); // the scanner skips it
+      expect(layer.querySelector('.rem-badge')).not.toBeNull();
     });
 
     it('hides the numbers with the switch', async () => {
@@ -297,9 +312,9 @@ describe('<Remediation />', () => {
           <Remediation tokens={tokens} defaultOpen />
         </>
       );
-      expect(container.querySelector('.rem-badge')).not.toBeNull();
+      expect(document.querySelector('.rem-badge')).not.toBeNull();
       await act(async () => { container.querySelector<HTMLInputElement>('.rem-switch input')!.click(); });
-      expect(container.querySelector('.rem-badge')).toBeNull();
+      expect(document.querySelector('.rem-badge')).toBeNull();
     });
   });
 

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { placeBadges } from './badges.js';
 import { isProduction } from './env.js';
@@ -43,6 +44,11 @@ function pinRadius(element: Element, corner: 'TopLeft' | 'TopRight' | 'BottomRig
   return growRadius(value, PIN_GROW);
 }
 
+/** A viewport rect expressed in the page layer's coordinates. */
+function toLayer(r: DOMRect, origin: { left: number; top: number }) {
+  return { left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height };
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -79,6 +85,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false); // the page layer is portalled into <body>: client only
   const pillRef = useRef<HTMLButtonElement>(null);
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
   const panelId = useId();
@@ -86,7 +94,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const missedChange = useRef(false); // the app changed while previewing: rescan afterwards
   const afterPreview = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // that rescan's timer
 
-  useEffect(() => () => defaultsRef.current?.dispose(), []);
+  useEffect(() => {
+    setMounted(true);
+    return () => defaultsRef.current?.dispose();
+  }, []);
 
   const rescan = useCallback(() => {
     if (previewing.current) {
@@ -116,7 +127,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
         return;
       }
       // Ignore our own DOM updates, or rescanning would feed itself.
-      if (records.every((r) => r.target instanceof Node && rootRef.current?.contains(r.target))) return;
+      const ours = (n: Node) => rootRef.current?.contains(n) || layerRef.current?.contains(n);
+      if (records.every((r) => r.target instanceof Node && ours(r.target))) return;
       schedule();
     });
     // Attributes that commonly switch styles (inline style, class, themes, disclosure state).
@@ -222,8 +234,9 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  const origin = layerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
   const badgePositions = showPins
-    ? placeBadges(drifts.map((d) => (d.element.isConnected ? d.element.getBoundingClientRect() : null)))
+    ? placeBadges(drifts.map((d) => (d.element.isConnected ? toLayer(d.element.getBoundingClientRect(), origin) : null)))
     : [];
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
   const status = total === 0 ? 'clean' : 'drift';
@@ -236,46 +249,6 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
         data-appearance={appearance}
         {...{ [OVERLAY_ATTR]: '' }}
       >
-        {showPins &&
-          drifts.map((drift, i) => {
-            const pos = badgePositions[i];
-            if (!pos) return null;
-            const isActive = active === drift.element;
-            const r = drift.element.getBoundingClientRect();
-            return (
-              <Fragment key={i}>
-                {isActive && (
-                  <div
-                    className="rem-pin"
-                    style={{
-                      left: r.left - PIN_GROW,
-                      top: r.top - PIN_GROW,
-                      width: r.width + PIN_GROW * 2,
-                      height: r.height + PIN_GROW * 2,
-                      borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
-                      borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
-                      borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
-                      borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
-                    }}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="rem-badge"
-                  data-active={isActive}
-                  tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
-                  style={{ left: pos.x, top: pos.y }}
-                  aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
-                  onMouseEnter={() => setActive(drift.element)}
-                  onMouseLeave={() => setActive(null)}
-                  onClick={() => select(drift)}
-                >
-                  {i + 1}
-                </button>
-              </Fragment>
-            );
-          })}
-
         <div className="rem-dock">
           {open && (
             <section id={panelId} className="rem-panel" aria-label="Design-token drift">
@@ -360,6 +333,55 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
           </button>
         </div>
       </div>
+      {mounted &&
+        createPortal(
+          // Anchored to the document (absolute, in <body>), not the viewport: the browser scrolls it
+          // with the page, so numbers cannot lag behind their elements while scrolling. Positions are
+          // measured relative to this layer's own origin, so it works wherever <body> sits. The scroll
+          // handler only has to correct nested scroll containers and fixed elements.
+          <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
+          {showPins &&
+            drifts.map((drift, i) => {
+              const pos = badgePositions[i];
+              if (!pos) return null;
+              const isActive = active === drift.element;
+              const r = toLayer(drift.element.getBoundingClientRect(), origin);
+              return (
+                <Fragment key={i}>
+                  {isActive && (
+                    <div
+                      className="rem-pin"
+                      style={{
+                        left: r.left - PIN_GROW,
+                        top: r.top - PIN_GROW,
+                        width: r.width + PIN_GROW * 2,
+                        height: r.height + PIN_GROW * 2,
+                        borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
+                        borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
+                        borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
+                        borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="rem-badge"
+                    data-active={isActive}
+                    tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+                    style={{ left: pos.x, top: pos.y }}
+                    aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
+                    onMouseEnter={() => setActive(drift.element)}
+                    onMouseLeave={() => setActive(null)}
+                    onClick={() => select(drift)}
+                  >
+                    {i + 1}
+                  </button>
+                </Fragment>
+              );
+            })}
+          </div>,
+          document.body
+        )}
       {/* Raw, not a text child: React 18's server renderer HTML-escapes text in <style> (quotes become &quot;), breaking the attribute selectors until hydration. It is a constant, not user input. */}
       <style dangerouslySetInnerHTML={{ __html: OVERLAY_CSS }} />
     </>
