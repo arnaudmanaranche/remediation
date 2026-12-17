@@ -37,3 +37,12 @@ describe('parseColor on out-of-range or malformed channels', () => {
     expect(parseColor('rgb(., 0, 0)')).toBeNull();
   });
 });
+
+describe('colorDistance and alpha', () => {
+  it('treats a semi-transparent colour as different from the opaque one with the same RGB', () => {
+    const opaque = parseColor('#2563eb')!;
+    const half = parseColor('rgba(37, 99, 235, 0.5)')!;
+    expect(colorDistance(opaque, opaque)).toBe(0);
+    expect(colorDistance(half, opaque)).toBeGreaterThan(100);
+  });
+});

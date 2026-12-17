@@ -38,7 +38,11 @@ export function toHex({ r, g, b }: Rgba): string {
   return '#' + [r, g, b].map((n) => channel(n).toString(16).padStart(2, '0')).join('');
 }
 
-/** Euclidean distance in RGB (0 = identical, ~441 = black vs white). Good enough to rank token suggestions. */
+/**
+ * Euclidean distance in RGBA, with alpha scaled to the 0-255 range of the colour channels
+ * (0 = identical). Good enough to rank token suggestions. Alpha counts: a half-transparent
+ * `#2563eb` is not the `#2563eb` token.
+ */
 export function colorDistance(a: Rgba, b: Rgba): number {
-  return Math.sqrt((a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2);
+  return Math.sqrt((a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2 + ((a.a - b.a) * 255) ** 2);
 }
