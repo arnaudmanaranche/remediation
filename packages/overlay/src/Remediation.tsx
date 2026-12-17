@@ -48,6 +48,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [showPins, setShowPins] = useState(true);
   const [active, setActive] = useState<Element | null>(null);
   const [copy, setCopy] = useState<CopyState>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -146,7 +148,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       status = 'failed';
     }
     setCopy({ index, status });
-    setTimeout(() => setCopy((c) => (c?.index === index ? null : c)), COPY_FEEDBACK_MS);
+    // One feedback timer: copying again restarts the countdown, so an earlier copy's timeout cannot
+    // clear the newer confirmation early.
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopy(null), COPY_FEEDBACK_MS);
   };
 
   const select = (drift: Drift) => {
