@@ -40,7 +40,7 @@ describe('scanElement', () => {
 
   it('still suggests the nearest token for a colour that is nowhere near one', () => {
     const host = mount(`<p style="color:#ff00ff">x</p>`);
-    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', value: '#ff00ff', nearest: { name: expect.any(String) } });
+    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', value: '#ff00ff', nearest: { name: 'colors.primary', value: '#2563eb' } }); // #ff00ff is 240 from the blue, 255 from white
   });
 
   it('flags off-scale spacing and suggests the closest step', () => {
