@@ -11,6 +11,7 @@ const mounted: Root[] = [];
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks(); // spies are restored even when an assertion fails before a test's own cleanup
   // Unmount before clearing the DOM so no React root leaks between tests.
   await act(async () => mounted.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
@@ -200,7 +201,6 @@ describe('<Remediation />', () => {
 
     await point('#fine');
     expect(container.querySelector('.rem-badge')).toBeNull();
-    rect.mockRestore();
   });
 
   it('renders nothing when NODE_ENV is production', async () => {
