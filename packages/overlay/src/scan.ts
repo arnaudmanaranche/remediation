@@ -62,6 +62,8 @@ function checkColor(property: string, value: string, tokens: TokenSet): Issue | 
     .map(([name, hex]) => ({ name, hex, rgb: parseColor(hex) }))
     .filter((t): t is { name: string; hex: string; rgb: NonNullable<ReturnType<typeof parseColor>> } => t.rgb !== null);
 
+  if (entries.length === 0) return null; // no colour tokens (or none we can read): nothing to say
+
   let best: { name: string; hex: string; distance: number } | undefined;
   for (const t of entries) {
     const distance = colorDistance(color, t.rgb);
