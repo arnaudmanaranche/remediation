@@ -111,11 +111,11 @@ describe('<Remediation />', () => {
   it('rescans when <html> itself changes, not only <body> and below', async () => {
     const container = await render(<Remediation tokens={tokens} />);
     const text = () => container.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text()).toContain('no drift');
+    expect(text()).toContain('No drift');
     try {
       document.documentElement.style.paddingLeft = '17px';
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
     } finally {
       document.documentElement.removeAttribute('style');
     }
