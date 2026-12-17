@@ -38,11 +38,18 @@ export function emptyTokens(): TokenSet {
 export function tokensFromConfig(map: Record<string, string>): TokenSet {
   const tokens = emptyTokens();
   const skipped: string[] = [];
+  const conflicts: string[] = [];
+  // The config maps value -> name, so one name can appear under several values. A token set holds
+  // one value per name: the first one wins (deterministic), and a differing later one is reported.
+  const assign = <V extends string | number>(target: Record<string, V>, name: string, next: V, raw: string) => {
+    if (name in target && target[name] !== next) conflicts.push(`${name}: kept ${target[name]}, ignored ${raw}`);
+    else target[name] = next;
+  };
 
   for (const [value, name] of Object.entries(map)) {
     const color = parseColor(value);
     if (color) {
-      tokens.colors[name] = toHex(color);
+      assign(tokens.colors, name, toHex(color), value);
       continue;
     }
 
@@ -53,15 +60,18 @@ export function tokensFromConfig(map: Record<string, string>): TokenSet {
       if (COLOR_GROUPS.has(group) || LENGTH_GROUPS.has(group)) skipped.push(`${name}: ${value}`);
       continue;
     }
-    if (group === 'spacing') tokens.spacing[name] = amount;
-    else if (group === 'typography') tokens.fontSizes[name] = amount;
-    else if (group === 'radius' || group === 'radii') tokens.radii[name] = amount;
+    if (group === 'spacing') assign(tokens.spacing, name, amount, value);
+    else if (group === 'typography') assign(tokens.fontSizes, name, amount, value);
+    else if (group === 'radius' || group === 'radii') assign(tokens.radii, name, amount, value);
   }
 
   if (skipped.length > 0) {
     console.warn(
       `[remediation-overlay] ignored ${skipped.length} token(s) it cannot compare (supported: hex, rgb(), hsl(), px/rem/em lengths): ${skipped.join('; ')}`
     );
+  }
+  if (conflicts.length > 0) {
+    console.warn(`[remediation-overlay] token name(s) defined by more than one value, kept the first: ${conflicts.join('; ')}`);
   }
   return tokens;
 }
