@@ -140,3 +140,22 @@ describe('a token set without colours', () => {
     expect(scanElement(host.firstElementChild!, noColors).map((i) => i.property)).toEqual([]);
   });
 });
+
+describe('borders on each side', () => {
+  it('reports an off-token colour on a side other than the top', () => {
+    const host = mount(`<div style="border-left:2px solid #ff00ff">x</div>`);
+    expect(issues(host.firstElementChild!).map((i) => [i.property, i.value])).toEqual([['border-color', '#ff00ff']]);
+  });
+
+  it('reports one border-color when every visible side shares a colour, per side when they differ', () => {
+    const same = mount(`<div style="border:1px solid #ff00ff">x</div>`);
+    expect(props(same.firstElementChild!).filter((p) => p.startsWith('border'))).toEqual(['border-color']);
+    const mixed = mount(`<div style="border-top:1px solid #ff00ff;border-bottom:1px solid #00ffff">x</div>`);
+    expect(props(mixed.firstElementChild!).filter((p) => p.startsWith('border'))).toEqual(['border-top-color', 'border-bottom-color']);
+  });
+
+  it('ignores a border colour on a side that has no visible border', () => {
+    const host = mount(`<div style="border-top:1px solid #ffffff;border-left-color:#ff00ff">x</div>`);
+    expect(props(host.firstElementChild!)).not.toContain('border-left-color');
+  });
+});

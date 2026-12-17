@@ -38,6 +38,7 @@ const LENGTH_NEAR_MISS = 2;
 // Margins: only vertical ones. Computed `margin-left/right` of `margin: 0 auto` resolves to
 // used pixel values that depend on layout, which would be reported as false drift.
 const SPACING_PROPS = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-bottom', 'row-gap', 'column-gap'];
+const BORDER_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const RADIUS_PROPS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
 
 function px(value: string): number | null {
@@ -168,10 +169,8 @@ export function scanElement(
   const ownFontPx = px(get('font-size')) ?? 16;
   const issues: Issue[] = [];
   // Drop anything that is simply the browser's default for this tag (not author drift).
-  const push = (issue: Issue | null) => {
-    if (issue && !isUserAgentDefault(issue, get(issue.property === 'border-color' ? 'border-top-color' : issue.property), ownFontPx, ua)) {
-      issues.push(issue);
-    }
+  const push = (issue: Issue | null, raw: string = get(issue?.property ?? '')) => {
+    if (issue && !isUserAgentDefault(issue, raw, ownFontPx, ua)) issues.push(issue);
   };
 
   const color = get('color');
@@ -179,8 +178,17 @@ export function scanElement(
 
   push(checkColor('background-color', get('background-color'), colors));
 
-  const borderWidth = px(get('border-top-width')) ?? 0;
-  if (borderWidth > 0 && get('border-top-style') !== 'none') push(checkColor('border-color', get('border-top-color'), colors));
+  // Each side on its own: `border-left: 1px solid #f0f` must not be missed because the top is unset.
+  const borders = BORDER_SIDES.flatMap((side) => {
+    const style = get(`border-${side}-style`);
+    const visible = (px(get(`border-${side}-width`)) ?? 0) > 0 && style !== 'none' && style !== 'hidden';
+    return visible ? [{ side, color: get(`border-${side}-color`) }] : [];
+  });
+  if (borders.length > 0 && borders.every((b) => b.color === borders[0].color)) {
+    push(checkColor('border-color', borders[0].color, colors), borders[0].color); // one shared colour: one finding
+  } else {
+    for (const b of borders) push(checkColor(`border-${b.side}-color`, b.color, colors), b.color);
+  }
 
   for (const prop of SPACING_PROPS) push(checkLength(prop, get(prop), tokens.spacing));
 
