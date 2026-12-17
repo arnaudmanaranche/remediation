@@ -125,7 +125,8 @@ export const OVERLAY_CSS = `
 .rem-copy[data-state="failed"] { color: var(--red); }
 
 .rem-issues { margin: 2px 0 0 24px; }
-.rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 0; }
+.rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
+.rem-issue[data-previewable]:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
 .rem-prop { font-size: 12px; color: var(--muted); }
 .rem-vals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 /* What it is now is quiet; what to use is the primary reading. Weight and neutrals, not red/green. */

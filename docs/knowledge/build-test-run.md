@@ -34,7 +34,9 @@ no motion under Reduce Motion, >=24px controls, keyboard + `aria` support. Style
 `packages/overlay/src/styles.ts` (scoped under `.rem-root`; the reset uses `:where()` so classes win).
 Quiet by design (Operate-mode tool): colour appears only where something is wrong (thin outlines,
 a status dot, swatches); a badge shows only for the element you point at or select; row actions
-reveal on hover/focus. Demo: `?appearance=dark|light`.
+reveal on hover/focus. Hovering/focusing a row (or one line) **previews** the suggested token on the
+real element (inline `!important`), restoring its `style` attribute verbatim afterwards; rescans
+are paused while previewing. Demo: `?appearance=dark|light`.
 
 - Build: `pnpm --filter './packages/overlay' run build`
 - Test: `pnpm --filter './packages/overlay' run test` (vitest + jsdom)

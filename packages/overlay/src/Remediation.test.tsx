@@ -203,6 +203,59 @@ describe('<Remediation />', () => {
     expect(container.querySelector('.rem-badge')).toBeNull();
   });
 
+  describe('previewing a fix on the page', () => {
+    const hover = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    const leave = (el: Element) =>
+      act(async () => { el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
+    const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+
+    it('applies the token while a row is hovered, keeps the drift listed, and restores the style attribute verbatim', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const button = container.querySelector<HTMLElement>('#b')!;
+      const before = button.getAttribute('style');
+      const row = container.querySelector('.rem-row')!;
+
+      await hover(row);
+      expect(button.style.getPropertyValue('padding-left')).toBe('16px');
+      expect(button.style.getPropertyPriority('padding-left')).toBe('important');
+      await settle(); // longer than the rescan debounce: the drift must not disappear mid-preview
+      expect(container.querySelector('.rem-row')).not.toBeNull();
+
+      await leave(row);
+      expect(button.getAttribute('style')).toBe(before);
+    });
+
+    it('previews only the hovered line, and removes a style attribute that did not exist', async () => {
+      // Drift comes from a stylesheet rule, so the element has no inline style attribute at all.
+      const sheet = document.createElement('style');
+      sheet.textContent = '.x { padding-top: 17px; padding-bottom: 8px }';
+      document.head.appendChild(sheet);
+      const container = await render(
+        <>
+          <p id="p" className="x">text</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const p = container.querySelector<HTMLElement>('#p')!;
+      expect(p.hasAttribute('style')).toBe(false);
+
+      const line = Array.from(container.querySelectorAll('.rem-issue')).find((el) => el.textContent!.includes('padding-top'))!;
+      await hover(line);
+      expect(p.style.getPropertyValue('padding-top')).toBe('16px');
+      expect(p.style.getPropertyValue('padding-bottom')).toBe(''); // other lines untouched
+
+      await leave(line);
+      await leave(container.querySelector('.rem-row')!);
+      expect(p.hasAttribute('style')).toBe(false);
+      sheet.remove();
+    });
+  });
+
   it('renders nothing when NODE_ENV is production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const container = await render(<Remediation tokens={tokens} />);
