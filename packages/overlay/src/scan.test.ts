@@ -370,4 +370,14 @@ describe('groupDrifts', () => {
     expect(prompt).toContain(', and 2 more'); // one hidden name = two places, not "1 more"
     expect(prompt).not.toContain(', and 1 more');
   });
+
+  it('says how many components the prompt leaves out when it names only the first three', () => {
+    const same = ['A', 'B', 'C', 'D', 'E'].map((c) => drift('<li class="a" style="padding-left:17px"></li>', c));
+    const [group] = groupDrifts(same);
+    expect(fixPrompt(group)).toContain('in `A`, `B`, `C`, and 2 more components');
+    const [four] = groupDrifts(same.slice(0, 4));
+    expect(fixPrompt(four)).toContain('in `A`, `B`, `C`, and 1 more component.');
+    const [three] = groupDrifts(same.slice(0, 3));
+    expect(fixPrompt(three)).not.toContain('more component'); // nothing left out, nothing to say
+  });
 });
