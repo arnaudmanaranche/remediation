@@ -254,6 +254,38 @@ describe('occludedFlags', () => {
     expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([true]);
   });
 
+  describe('a visible sliver between the probe points', () => {
+    const rectOf = (el: Element, left: number, top: number, right: number, bottom: number) => {
+      el.getBoundingClientRect = () => ({ x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top, toJSON: () => ({}) }) as DOMRect;
+    };
+    // Element spans x 10..110, so the probes fall at x = 20, 60 and 100; two panels cover it, leaving [gapStart, 62).
+    const setup = (rightPanelLeft: number) => {
+      const host = mount('<p id="a"></p><div id="left"></div><div id="right"></div>');
+      const [a, left, right] = ['#a', '#left', '#right'].map((s) => host.querySelector(s)!);
+      rectOf(left, 0, 0, 61, 200);
+      rectOf(right, rightPanelLeft, 0, 300, 200);
+      (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x <= 61 ? [left, a] : [right, a]);
+      return a;
+    };
+    const wide = [{ left: 10, top: 10, width: 100, height: 30 }];
+
+    it('is still visible: the covers\' rectangles leave a gap no probe landed in', () => {
+      expect(occludedFlags([setup(65)], wide, ignore)).toEqual([false]); // x 61..65 shows through
+    });
+
+    it('is occluded when the covers meet, however many panels it takes', () => {
+      expect(occludedFlags([setup(61)], wide, ignore)).toEqual([true]);
+    });
+
+    it('relies on the probes alone when a cover\'s rect does not contain the probe it was found at (e.g. a pseudo-element backdrop)', () => {
+      const host = mount('<p id="a"></p><div id="modal"></div>');
+      const [a, modal] = ['#a', '#modal'].map((s) => host.querySelector(s)!);
+      rectOf(modal, 500, 500, 510, 510); // the painted backdrop is not where the element's own box is
+      (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [modal, a];
+      expect(occludedFlags([a], wide, ignore)).toEqual([true]);
+    });
+  });
+
   it('ignores the overlay’s own elements when looking for what is on top', () => {
     const host = mount('<p id="a"></p><div id="ours" data-remediation-overlay=""></div>');
     const [a, ours] = ['#a', '#ours'].map((s) => host.querySelector(s)!);

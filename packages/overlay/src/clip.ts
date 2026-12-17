@@ -158,6 +158,11 @@ export function pinnedFlags(elements: Element[], win: Window = window): boolean[
  * is still checked; one entirely off-screen counts as uncovered. The centre is probed first (one
  * lookup settles the common, uncovered case); only if it is covered are more points tried, so an
  * element peeking out from behind a modal's edge still counts as visible.
+ *
+ * Probes alone can step over a sliver that is narrower than their spacing, so once every probe is
+ * covered the covering elements' rectangles must also add up to the whole visible box. Their rects are
+ * trusted only when each contains the probe it was found at (a backdrop drawn by a pseudo-element can
+ * lie outside its element's rect); otherwise the probes are all there is to go on.
  */
 export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignoreSelector: string, win: Window = window): boolean[] {
   const doc = win.document;
@@ -173,22 +178,52 @@ export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignore
     const x1 = Math.min(box.left + box.width, width);
     const y1 = Math.min(box.top + box.height, height);
     if (x1 <= x0 || y1 <= y0) return false;
-    const covered = (x: number, y: number) => {
+    /** The element on top at a point if it covers `el`, else null. */
+    const coverAt = (x: number, y: number): Element | null => {
       const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector));
-      return !!top && top !== el && !el.contains(top) && !top.contains(el);
+      return top && top !== el && !el.contains(top) && !top.contains(el) ? top : null;
     };
     const w = x1 - x0;
     const h = y1 - y0;
+    const found = new Map<Element, [number, number]>(); // each cover with the first probe it was seen at
+    const probe = (x: number, y: number) => {
+      const cover = coverAt(x, y);
+      if (cover && !found.has(cover)) found.set(cover, [x, y]);
+      return !!cover;
+    };
     // centre first, then a 3x3 grid (inset from the edges, which often belong to a border or shadow)
-    if (!covered(x0 + w / 2, y0 + h / 2)) return false;
+    if (!probe(x0 + w / 2, y0 + h / 2)) return false;
     for (const fy of PROBES) {
       for (const fx of PROBES) {
         if (fx === 0.5 && fy === 0.5) continue;
-        if (!covered(x0 + w * fx, y0 + h * fy)) return false;
+        if (!probe(x0 + w * fx, y0 + h * fy)) return false;
       }
     }
-    return true;
+    // Every probe is covered; make sure nothing visible slips between them.
+    const rects: Box[] = [];
+    for (const [cover, [px, py]] of found) {
+      const r = cover.getBoundingClientRect();
+      if (px < r.left || px > r.right || py < r.top || py > r.bottom) return true; // rect is not a faithful proxy
+      rects.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+    }
+    return unionCovers(rects, { left: x0, top: y0, width: w, height: h });
   });
 }
 
 const PROBES = [0.1, 0.5, 0.9];
+
+/** Whether `rects` together leave no part of `area` uncovered (exact, by splitting it along every rect edge). */
+function unionCovers(rects: Box[], area: Box): boolean {
+  const edges = (lo: number, hi: number, cuts: number[]) =>
+    [...new Set([lo, hi, ...cuts.filter((v) => v > lo && v < hi)])].sort((a, b) => a - b);
+  const xs = edges(area.left, area.left + area.width, rects.flatMap((r) => [r.left, r.left + r.width]));
+  const ys = edges(area.top, area.top + area.height, rects.flatMap((r) => [r.top, r.top + r.height]));
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < ys.length - 1; j++) {
+      const cx = (xs[i] + xs[i + 1]) / 2;
+      const cy = (ys[j] + ys[j + 1]) / 2;
+      if (!rects.some((r) => cx >= r.left && cx <= r.left + r.width && cy >= r.top && cy <= r.top + r.height)) return false;
+    }
+  }
+  return true;
+}
