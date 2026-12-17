@@ -29,7 +29,9 @@ export interface Drift {
 
 export const OVERLAY_ATTR = 'data-remediation-overlay';
 
-const SKIP_TAGS = new Set(['HTML', 'HEAD', 'BODY', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT', 'TEMPLATE', 'SVG']);
+// <html> and <body> are scanned: the page background and base text colour are where drift often
+// starts. Their browser defaults (body's 8px margin…) are filtered like any element's.
+const SKIP_TAGS = new Set(['HEAD', 'SCRIPT', 'STYLE', 'LINK', 'META', 'TITLE', 'NOSCRIPT', 'TEMPLATE', 'SVG']);
 /** RGB distance under which an off-token colour is called a near miss. */
 const COLOR_NEAR_MISS = 12;
 /** px difference under which an off-token length is called a near miss. */
