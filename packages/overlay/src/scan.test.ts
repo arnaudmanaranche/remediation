@@ -132,3 +132,11 @@ describe('semi-transparent colours', () => {
     expect(props(host.firstElementChild!)).toContain('background-color');
   });
 });
+
+describe('a token set without colours', () => {
+  it('says nothing about colours instead of flagging every one', () => {
+    const noColors = tokensFromConfig({ '16px': 'spacing.md' });
+    const host = mount(`<div style="background-color:#ff00ff;color:#00ff00;border:1px solid #123456">x</div>`);
+    expect(scanElement(host.firstElementChild!, noColors).map((i) => i.property)).toEqual([]);
+  });
+});
