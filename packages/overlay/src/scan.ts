@@ -310,6 +310,11 @@ export function groupDrifts(drifts: Drift[]): Group[] {
   return [...groups.values()];
 }
 
+/** How many places (elements, not distinct names) the group's names after the first `shown` stand for. */
+export function placesBeyond(group: Group, shown: number): number {
+  return group.affected.slice(shown).reduce((sum, a) => sum + a.count, 0);
+}
+
 /** A prompt a developer can paste into a coding agent. */
 export function fixPrompt(group: Group): string {
   const [first] = group.drifts;
@@ -317,8 +322,9 @@ export function fixPrompt(group: Group): string {
   if (group.drifts.length === 1) {
     where = first.component ? `the \`${first.component}\` component (rendered as \`${first.label}\`)` : `the element \`${first.label}\``;
   } else {
-    const shown = group.affected.slice(0, 6).map((a) => (a.count > 1 ? `\`${a.name}\` ×${a.count}` : `\`${a.name}\``));
-    const more = group.affected.length - shown.length;
+    const listed = group.affected.slice(0, 6);
+    const shown = listed.map((a) => (a.count > 1 ? `\`${a.name}\` ×${a.count}` : `\`${a.name}\``));
+    const more = placesBeyond(group, listed.length);
     where = `${group.drifts.length} places: ${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''}`;
   }
   const lines = group.issues.map((i) =>
