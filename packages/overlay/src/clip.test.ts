@@ -139,4 +139,58 @@ describe('visibleBoxes', () => {
       expect(visibleBoxes([target])[0]).toEqual({ left: 20, top: 150, width: 30, height: 30 });
     });
   });
+
+  describe('what can ever be on screen', () => {
+    const define = (target: object, prop: string, value: number) => Object.defineProperty(target, prop, { value, configurable: true });
+    const layout = (pageW: number, pageH: number, scrollY = 0) => {
+      define(document.documentElement, 'scrollWidth', pageW);
+      define(document.documentElement, 'scrollHeight', pageH);
+      define(window, 'innerWidth', 1000);
+      define(window, 'innerHeight', 600);
+      define(window, 'scrollX', 0);
+      define(window, 'scrollY', scrollY);
+    };
+    afterEach(() => {
+      for (const prop of ['scrollWidth', 'scrollHeight']) delete (document.documentElement as unknown as Record<string, unknown>)[prop];
+      for (const prop of ['scrollX', 'scrollY']) delete (window as unknown as Record<string, unknown>)[prop];
+      define(window, 'innerWidth', 1024);
+      define(window, 'innerHeight', 768);
+    });
+    const at = (box: Box, style = '') => {
+      const host = mount(`<div id="a" style="${style}"></div>`);
+      const a = host.querySelector('#a')!;
+      place(a, box);
+      return a;
+    };
+    type Box = { left: number; top: number; width: number; height: number };
+
+    it('keeps content below the fold, which scrolling reveals', () => {
+      layout(1000, 3000);
+      const a = at({ left: 10, top: 2500, width: 100, height: 40 });
+      expect(visibleBoxes([a])[0]).toEqual({ left: 10, top: 2500, width: 100, height: 40 });
+    });
+
+    it('drops an off-canvas element that can never be scrolled into view, and trims one hanging off the page edge', () => {
+      layout(1000, 3000);
+      expect(visibleBoxes([at({ left: -500, top: 100, width: 300, height: 40 })])[0]).toBeNull(); // drawer parked off the left
+      document.body.innerHTML = '';
+      expect(visibleBoxes([at({ left: -50, top: 100, width: 150, height: 40 })])[0]).toEqual({ left: 0, top: 100, width: 100, height: 40 });
+      document.body.innerHTML = '';
+      expect(visibleBoxes([at({ left: 10, top: 5000, width: 100, height: 40 })])[0]).toBeNull(); // past the end of the page
+    });
+
+    it('measures the page from where it is scrolled to', () => {
+      layout(1000, 3000, 500); // scrolled 500px: the page top is at -500 in viewport coordinates
+      expect(visibleBoxes([at({ left: 10, top: -400, width: 100, height: 40 })])[0]).not.toBeNull(); // 100px into the page
+      document.body.innerHTML = '';
+      expect(visibleBoxes([at({ left: 10, top: -700, width: 100, height: 40 })])[0]).toBeNull(); // above the page
+    });
+
+    it('limits a fixed element to the window instead', () => {
+      layout(1000, 3000);
+      expect(visibleBoxes([at({ left: 10, top: 2500, width: 100, height: 40 }, 'position:fixed')])[0]).toBeNull(); // not in the window
+      document.body.innerHTML = '';
+      expect(visibleBoxes([at({ left: 950, top: 10, width: 100, height: 40 }, 'position:fixed')])[0]).toEqual({ left: 950, top: 10, width: 50, height: 40 });
+    });
+  });
 });
