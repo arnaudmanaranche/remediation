@@ -25,3 +25,23 @@ describe('placeBadges', () => {
     expect(placeBadges(boxes)).toEqual(placeBadges(boxes));
   });
 });
+
+describe('placeBadges when many elements share a corner', () => {
+  const overlaps = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.abs(p.x - q.x) < BADGE && Math.abs(p.y - q.y) < BADGE;
+
+  it('keeps every badge clear of every other, however many pile up (no nudge cap)', () => {
+    const boxes = Array.from({ length: 60 }, (_, i) => box(100 + (i % 3), 50 + (i % 2), 120, 40));
+    const placed = placeBadges(boxes).map((p) => p!);
+    expect(placed).toHaveLength(60);
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) expect(overlaps(placed[i], placed[j]), `badges ${i} and ${j}`).toBe(false);
+    }
+  });
+
+  it('wraps to the next row instead of sliding off the end of a narrow element', () => {
+    const boxes = Array.from({ length: 6 }, () => box(100, 50, 30, 30)); // room for ~1 badge along the edge
+    const placed = placeBadges(boxes).map((p) => p!);
+    expect(Math.max(...placed.map((p) => p.x))).toBeLessThan(100 + 30); // never past the element's right edge
+    expect(new Set(placed.map((p) => p.y)).size).toBeGreaterThan(1); // so they stacked in rows
+  });
+});
