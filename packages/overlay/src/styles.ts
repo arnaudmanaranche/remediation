@@ -79,6 +79,8 @@ export const OVERLAY_CSS = `
   background: var(--label); color: var(--bg-solid); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
+/* The badge looks 18px but its hit area is 24px (the minimum for a control): grow it invisibly. */
+.rem-badge::after { content: ""; position: absolute; inset: -3px; }
 
 /* Dock: panel + pill */
 .rem-dock { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); pointer-events: none; }
