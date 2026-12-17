@@ -22,7 +22,18 @@ export function parseColor(input: string): Rgba | null {
 
   const fn = /^(rgba?|hsla?)\(([^()]*)\)$/.exec(value);
   if (!fn) return null;
-  const parts = fn[2].trim().split(/\s*[,/]\s*|\s+/).filter(Boolean);
+  // Two grammars, never mixed: legacy `a, b, c[, d]` (every comma separates something), or modern
+  // `a b c[ / d]`. Dropping empty pieces would let `rgb(1,,2,3)` or `rgb(1 2, 3)` pass as a colour.
+  const body = fn[2].trim();
+  let parts: string[];
+  if (body.includes(',')) {
+    parts = body.split(',').map((p) => p.trim());
+    if (parts.some((p) => p === '' || /[\s/]/.test(p))) return null;
+  } else {
+    const modern = /^([^\s/]+)\s+([^\s/]+)\s+([^\s/]+)(?:\s*\/\s*([^\s/]+))?$/.exec(body);
+    if (!modern) return null;
+    parts = modern.slice(1).filter((p): p is string => p !== undefined);
+  }
   if (parts.length !== 3 && parts.length !== 4) return null;
   const read = (part: string): { n: number; pct: boolean } | null => {
     const m = /^([+-]?(?:\d+\.?\d*|\.\d+))(%|deg)?$/.exec(part);
