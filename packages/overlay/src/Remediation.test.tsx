@@ -407,9 +407,10 @@ describe('<Remediation />', () => {
     });
 
     it('counts hidden places, not hidden names, in "+N more"', async () => {
-      // Seven components with two elements each: two names are shown, five names hidden, but they stand for ten places.
+      // Seven components with two elements each (distinct element labels, so the row names components): two are shown,
+      // five names hidden, but they stand for ten places.
       const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'];
-      const parts = names.map((name) => ({ [name]: () => <div className="cell" style={{ paddingLeft: '17px' }}>x</div> })[name]);
+      const parts = names.map((name) => ({ [name]: () => <div className={`cell-${name}`} style={{ paddingLeft: '17px' }}>x</div> })[name]);
       const container = await render(
         <>
           {parts.map((Part, i) => (
@@ -427,9 +428,44 @@ describe('<Remediation />', () => {
       expect(text).not.toContain('+5 more');
     });
 
+    it('numbers a finding once; its other members are quiet dots until it is active', async () => {
+      const rect = withLayout();
+      const container = await render(list);
+      const badges = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+      expect(badges.map((b) => b.dataset.repeat)).toEqual(['false', 'true', 'true', 'false']);
+
+      await mouse(container.querySelector('.rem-row')!, 'mouseover'); // active: every member shows the number (CSS keys off data-active)
+      expect(badges.slice(0, 3).map((b) => b.dataset.active)).toEqual(['true', 'true', 'true']);
+      rect.mockRestore();
+    });
+
     it('does not offer a members list for a finding with a single element', async () => {
       const container = await render(list);
       expect(container.querySelectorAll('.rem-more-toggle')).toHaveLength(1); // only the group of three
+    });
+  });
+
+  describe('layers', () => {
+    it('puts numbers for fixed/sticky elements in the viewport layer and the rest in the document layer, clamped off the edge', async () => {
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 0, y: 0, left: 0, top: 0, right: 100, bottom: 30, width: 100, height: 30, toJSON: () => ({}),
+      });
+      await render(
+        <>
+          <div id="toast" style={{ position: 'fixed', paddingLeft: '17px' }}>saved</div>
+          <p style={{ paddingLeft: '19px' }}>content</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const fixedBadge = document.querySelector<HTMLElement>('.rem-pinlayer .rem-badge');
+      const pageBadge = document.querySelector<HTMLElement>('.rem-layer .rem-badge');
+      expect(fixedBadge).not.toBeNull();
+      expect(pageBadge).not.toBeNull();
+      expect(document.querySelectorAll('.rem-badge')).toHaveLength(2);
+      expect(fixedBadge!.style.position).toBe('fixed');
+      expect(pageBadge!.style.left).toBe('2px'); // box at x=0 would put it at -8: kept on screen
+      expect(pageBadge!.style.top).toBe('2px');
+      rect.mockRestore();
     });
   });
 

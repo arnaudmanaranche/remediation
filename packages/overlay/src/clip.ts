@@ -130,3 +130,46 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
     return box;
   });
 }
+
+/**
+ * Which elements are pinned to the viewport: `position: fixed` or `sticky`, or inside such an
+ * element. They don't scroll with the document, so their numbers belong in a viewport-fixed layer;
+ * in a document-anchored one they would slide off while scrolling.
+ */
+export function pinnedFlags(elements: Element[], win: Window = window): boolean[] {
+  const memo = new Map<Element, boolean>();
+  const pinned = (el: Element | null): boolean => {
+    if (!el || el === win.document.documentElement) return false;
+    const known = memo.get(el);
+    if (known !== undefined) return known;
+    const position = win.getComputedStyle(el).position;
+    const result = position === 'fixed' || position === 'sticky' || pinned(el.parentElement);
+    memo.set(el, result);
+    return result;
+  };
+  return elements.map((el) => pinned(el));
+}
+
+/**
+ * Which elements are covered by something else at their visible centre (a modal backdrop, a
+ * dropdown, a sticky bar sliding over them), so the overlay doesn't draw a number for something
+ * you can't see. Asks the browser what is topmost there, ignoring the overlay's own elements.
+ * Related elements (the element itself, a descendant, or an ancestor) don't count as covering.
+ * A point outside the viewport can't be tested, so it counts as uncovered.
+ */
+export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignoreSelector: string, win: Window = window): boolean[] {
+  const doc = win.document;
+  if (typeof doc.elementsFromPoint !== 'function') return elements.map(() => false);
+  const width = win.innerWidth;
+  const height = win.innerHeight;
+
+  return elements.map((el, i) => {
+    const box = boxes[i];
+    if (!box) return false;
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    if (x < 0 || y < 0 || x >= width || y >= height) return false;
+    const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector));
+    return !!top && top !== el && !el.contains(top) && !top.contains(el);
+  });
+}

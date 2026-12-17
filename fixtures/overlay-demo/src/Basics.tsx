@@ -96,7 +96,7 @@ function Badge({ children }: { children: ReactNode }) {
   );
 }
 
-export function App() {
+export function Basics() {
   return (
     <main style={page}>
       <Card title="On token">

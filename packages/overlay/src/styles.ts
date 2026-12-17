@@ -85,10 +85,15 @@ export const OVERLAY_CSS = `
   position: absolute; pointer-events: auto;
   background: var(--label); color: var(--bg-solid); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
+/* A finding on many elements: the first shows the number, the rest are quiet dots until it is active. */
+.rem-badge[data-repeat="true"]:not([data-active="true"]) { padding: 0; background: transparent; box-shadow: none; font-size: 0; color: transparent; }
+.rem-badge[data-repeat="true"]:not([data-active="true"])::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--label); opacity: 0.5; }
 .rem-badge[data-active="true"], .rem-row[data-active="true"] .rem-num { background: var(--mark); color: #1d1d1f; }
 
 /* Dock: panel + pill */
-.rem-layer.rem-root { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; z-index: 2147483646; /* just under the dock (…47), so numbers never draw over the panel */ }
+.rem-layer.rem-root { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; }
+/* Both page layers sit just under the panel and pill, so numbers behind the panel don't draw over it. */
+.rem-root.rem-layer, .rem-root.rem-pinlayer { z-index: 2147483646; }
 .rem-dock { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100vw - 32px); pointer-events: none; }
 .rem-panel, .rem-pill {
   pointer-events: auto; background: var(--panel-bg);
