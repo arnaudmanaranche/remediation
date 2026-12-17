@@ -39,7 +39,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
   const [open, setOpen] = useState(defaultOpen);
   const [showPins, setShowPins] = useState(true);
   const [hovered, setHovered] = useState<Element | null>(null);
-  const [copied, setCopied] = useState<number | null>(null);
+  const [copied, setCopied] = useState<{ index: number; ok: boolean } | null>(null);
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -92,10 +92,14 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
   }, [rescan]);
 
   const copy = (drift: Drift, index: number) => {
-    void navigator.clipboard?.writeText(fixPrompt(drift)).then(() => {
-      setCopied(index);
-      setTimeout(() => setCopied((c) => (c === index ? null : c)), 1500);
-    });
+    const show = (ok: boolean) => {
+      setCopied({ index, ok });
+      setTimeout(() => setCopied((c) => (c?.index === index ? null : c)), 1500);
+    };
+    // No clipboard (insecure context) or a denied write: say so instead of doing nothing.
+    const write = navigator.clipboard?.writeText(fixPrompt(drift));
+    if (!write) show(false);
+    else write.then(() => show(true), () => show(false));
   };
 
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
@@ -171,7 +175,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
                         onClick={() => copy(drift, i)}
                         style={{ background: '#1e293b', color: 'inherit', border: 0, borderRadius: 4, padding: '2px 6px', cursor: 'pointer', fontSize: 11 }}
                       >
-                        {copied === i ? 'copied ✓' : 'copy fix prompt'}
+                        {copied?.index === i ? (copied.ok ? 'copied ✓' : 'copy failed') : 'copy fix prompt'}
                       </button>
                     </div>
                     <ul style={{ listStyle: 'none', margin: '4px 0 0 18px', padding: 0 }}>

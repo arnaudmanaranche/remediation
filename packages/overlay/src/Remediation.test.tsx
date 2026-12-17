@@ -42,6 +42,43 @@ describe('<Remediation />', () => {
     expect(text).toContain('spacing.md');
   });
 
+  describe('copy fix prompt', () => {
+    const setClipboard = (value: unknown) => Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
+    afterEach(() => {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    });
+    const renderDrift = () =>
+      render(
+        <>
+          <p style={{ padding: '17px' }}>drifts</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+    const copyButton = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => /cop(y|ied)/.test(b.textContent ?? ''))!;
+
+    it('confirms a successful copy', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+      const container = await renderDrift();
+      await act(async () => copyButton(container).click());
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Fix design-token drift'));
+      expect(copyButton(container).textContent).toBe('copied ✓');
+    });
+
+    it('says so when the clipboard refuses the write, instead of an unhandled rejection', async () => {
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError')) });
+      const container = await renderDrift();
+      await act(async () => copyButton(container).click());
+      expect(copyButton(container).textContent).toBe('copy failed');
+    });
+
+    it('says so when there is no clipboard at all (insecure context)', async () => {
+      const container = await renderDrift();
+      await act(async () => copyButton(container).click());
+      expect(copyButton(container).textContent).toBe('copy failed');
+    });
+  });
+
   it('says so when there is no drift', async () => {
     const container = await render(
       <>
