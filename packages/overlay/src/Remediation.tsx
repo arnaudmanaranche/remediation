@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { placeBadges } from './badges.js';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
@@ -73,11 +74,9 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const pillRef = useRef<HTMLButtonElement>(null);
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
   const panelId = useId();
-  const driftsRef = useRef<Drift[]>([]);
   const previewing = useRef(false); // a preview is rewriting inline styles: don't rescan the result
   const missedChange = useRef(false); // the app changed while previewing: rescan afterwards
   const afterPreview = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // that rescan's timer
-  driftsRef.current = drifts;
 
   useEffect(() => () => defaultsRef.current?.dispose(), []);
 
@@ -166,29 +165,6 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   // preview's own cleanup may just have set, and a removed overlay never scans the page again.
   useEffect(() => () => clearTimeout(afterPreview.current), []);
 
-  // Pointing at a flagged element on the page makes it the active one (shows its badge), so
-  // the page can stay free of badges until you look at something.
-  useEffect(() => {
-    let raf = 0;
-    const onMove = (event: PointerEvent) => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const target = event.target as Node | null;
-        if (!target || rootRef.current?.contains(target)) return; // on the overlay: keep the current one
-        let hit: Drift | undefined;
-        for (const d of driftsRef.current) {
-          if (d.element.contains(target) && (!hit || hit.element.contains(d.element))) hit = d; // innermost
-        }
-        setActive(hit?.element ?? null);
-      });
-    };
-    document.addEventListener('pointermove', onMove, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener('pointermove', onMove);
-    };
-  }, []);
-
   const copyPrompt = async (drift: Drift, index: number) => {
     let status: 'done' | 'failed' = 'done';
     try {
@@ -229,6 +205,9 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  const badgePositions = showPins
+    ? placeBadges(drifts.map((d) => (d.element.isConnected ? d.element.getBoundingClientRect() : null)))
+    : [];
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
   const status = total === 0 ? 'clean' : 'drift';
 
@@ -242,36 +221,41 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       >
         {showPins &&
           drifts.map((drift, i) => {
-            if (!drift.element.isConnected) return null;
+            const pos = badgePositions[i];
+            if (!pos) return null;
+            const isActive = active === drift.element;
             const r = drift.element.getBoundingClientRect();
-            if (r.width === 0 && r.height === 0) return null;
             return (
-              <div
-                key={i}
-                className="rem-pin"
-                data-active={active === drift.element}
-                style={{
-                  left: r.left - PIN_GROW,
-                  top: r.top - PIN_GROW,
-                  width: r.width + PIN_GROW * 2,
-                  height: r.height + PIN_GROW * 2,
-                  borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
-                  borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
-                  borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
-                  borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
-                }}
-              >
-                {active === drift.element && (
-                  <button
-                    type="button"
-                    className="rem-badge"
-                    aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
-                    onClick={() => select(drift)}
-                  >
-                    {i + 1}
-                  </button>
+              <Fragment key={i}>
+                {isActive && (
+                  <div
+                    className="rem-pin"
+                    style={{
+                      left: r.left - PIN_GROW,
+                      top: r.top - PIN_GROW,
+                      width: r.width + PIN_GROW * 2,
+                      height: r.height + PIN_GROW * 2,
+                      borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
+                      borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
+                      borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
+                      borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
+                    }}
+                  />
                 )}
-              </div>
+                <button
+                  type="button"
+                  className="rem-badge"
+                  data-active={isActive}
+                  tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+                  style={{ left: pos.x, top: pos.y }}
+                  aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
+                  onMouseEnter={() => setActive(drift.element)}
+                  onMouseLeave={() => setActive(null)}
+                  onClick={() => select(drift)}
+                >
+                  {i + 1}
+                </button>
+              </Fragment>
             );
           })}
 
@@ -290,7 +274,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                   </p>
                 </div>
                 <label className="rem-switch">
-                  Outlines
+                  Numbers
                   <input type="checkbox" role="switch" checked={showPins} onChange={(e) => setShowPins(e.target.checked)} />
                 </label>
                 <button type="button" className="rem-iconbtn" aria-label="Close" onClick={() => { setOpen(false); pillRef.current?.focus(); }}>

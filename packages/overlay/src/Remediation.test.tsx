@@ -175,33 +175,73 @@ describe('<Remediation />', () => {
     expect(container.querySelector('.rem-panel')).not.toBeNull();
   });
 
-  it('keeps the page free of badges until you point at a flagged element, and follows the appearance prop', async () => {
+  describe('numbers on the page', () => {
     // jsdom has no layout (every box is 0x0, which the overlay skips), so give elements a size.
-    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-      x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
-    });
-    const container = await render(
-      <>
-        <p id="flagged" style={{ padding: '17px' }}>drift</p>
-        <p id="fine" style={{ padding: '16px' }}>fine</p>
-        <Remediation tokens={tokens} appearance="dark" />
-      </>
-    );
-    expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
-    expect(container.querySelector('.rem-pin')).not.toBeNull(); // outlined...
-    expect(container.querySelector('.rem-badge')).toBeNull(); // ...but no badge yet
-
-    const point = async (selector: string) => {
-      await act(async () => {
-        container.querySelector(selector)!.dispatchEvent(new Event('pointermove', { bubbles: true }));
-        await new Promise((r) => setTimeout(r, 50));
+    const withLayout = () =>
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
       });
-    };
-    await point('#flagged');
-    expect(container.querySelector('.rem-badge')!.getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+    const mouse = (el: Element, type: 'mouseover' | 'mouseout') =>
+      act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: type === 'mouseout' ? document.body : null })); });
 
-    await point('#fine');
-    expect(container.querySelector('.rem-badge')).toBeNull();
+    it('numbers every flagged element on the page with the same number as its panel row, no outlines at rest', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <p style={{ padding: '16px' }}>fine</p>
+          <p style={{ padding: '19px' }}>two</p>
+          <Remediation tokens={tokens} appearance="dark" defaultOpen />
+        </>
+      );
+      expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
+
+      const badges = Array.from(container.querySelectorAll('.rem-badge'));
+      expect(badges.map((b) => b.textContent)).toEqual(['1', '2']);
+      expect(badges[0].getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+      expect(badges[0].getAttribute('tabindex')).toBe('-1');
+      expect(Array.from(container.querySelectorAll('.rem-num')).map((n) => n.textContent)).toEqual(['1', '2']);
+      expect(container.querySelector('.rem-pin')).toBeNull();
+    });
+
+    it('links a panel row and its page number: hovering either activates both, and only the active one is outlined', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <p style={{ padding: '19px' }}>two</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const [badge1, badge2] = Array.from(container.querySelectorAll<HTMLElement>('.rem-badge'));
+      const [row1] = Array.from(container.querySelectorAll('.rem-row'));
+
+      await mouse(row1, 'mouseover');
+      expect(badge1.dataset.active).toBe('true');
+      expect(badge2.dataset.active).toBe('false');
+      expect(container.querySelectorAll('.rem-pin')).toHaveLength(1);
+      await mouse(row1, 'mouseout');
+      expect(container.querySelector('.rem-pin')).toBeNull();
+
+      await mouse(badge2, 'mouseover');
+      expect(container.querySelectorAll('.rem-row')[1].getAttribute('data-active')).toBe('true');
+      expect(container.querySelectorAll('.rem-pin')).toHaveLength(1);
+      await mouse(badge2, 'mouseout');
+      expect(container.querySelector('.rem-pin')).toBeNull();
+    });
+
+    it('hides the numbers with the switch', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      expect(container.querySelector('.rem-badge')).not.toBeNull();
+      await act(async () => { container.querySelector<HTMLInputElement>('.rem-switch input')!.click(); });
+      expect(container.querySelector('.rem-badge')).toBeNull();
+    });
   });
 
   describe('previewing a fix on the page', () => {
