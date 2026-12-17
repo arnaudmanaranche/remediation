@@ -32,21 +32,21 @@ describe('scanElement', () => {
     expect(issues(host.firstElementChild!)).toEqual([]);
   });
 
-  it('flags an off-token colour with the nearest token and marks a near miss', () => {
+  it('flags an off-token colour with the nearest token', () => {
     const host = mount(`<p style="color:#2563ec">x</p>`);
     const [issue] = issues(host.firstElementChild!);
-    expect(issue).toMatchObject({ property: 'color', value: '#2563ec', nearMiss: true, nearest: { name: 'colors.primary', value: '#2563eb' } });
+    expect(issue).toMatchObject({ property: 'color', value: '#2563ec', nearest: { name: 'colors.primary', value: '#2563eb' } });
   });
 
-  it('does not call a distant colour a near miss', () => {
+  it('still suggests the nearest token for a colour that is nowhere near one', () => {
     const host = mount(`<p style="color:#ff00ff">x</p>`);
-    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', nearMiss: false });
+    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', value: '#ff00ff', nearest: { name: expect.any(String) } });
   });
 
   it('flags off-scale spacing and suggests the closest step', () => {
     const host = mount(`<div style="padding-left:17px">x</div>`);
     expect(issues(host.firstElementChild!)).toEqual([
-      { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' }, nearMiss: true },
+      { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' } },
     ]);
   });
 

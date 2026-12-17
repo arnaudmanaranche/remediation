@@ -64,7 +64,7 @@ function BuyButton({ children }: { children: ReactNode }) {
     <button
       className="buy"
       style={{
-        background: '#2563ec', // drift: near miss of colors.primary (#2563eb)
+        background: '#2563ec', // drift: one digit off colors.primary (#2563eb)
         color: '#ffffff',
         border: 'none',
         borderRadius: 6, // drift: between radius.sm (4) and radius.md (8)

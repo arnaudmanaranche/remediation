@@ -388,7 +388,6 @@ function IssueRow({ issue, onPreview }: { issue: Issue; onPreview: (issue: Issue
             <span className="rem-mono rem-to">
               {issue.nearest.name} <small>{issue.nearest.value}</small>
             </span>
-            {issue.nearMiss && <span className="rem-near">near miss</span>}
           </>
         )}
       </span>
