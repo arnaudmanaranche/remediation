@@ -188,13 +188,46 @@ describe('<Remediation />', () => {
     expect(pill.getAttribute('aria-expanded')).toBe('true');
     expect(pill.getAttribute('aria-controls')).toBe(container.querySelector('.rem-panel')!.id);
 
+    const copy = container.querySelector<HTMLElement>('.rem-copy')!;
+    copy.focus(); // keyboard focus is inside the panel
     await act(async () => {
-      container.querySelector('.rem-copy')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      copy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
 
     expect(container.querySelector('.rem-panel')).toBeNull();
     expect(pill.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(pill);
+  });
+
+  it('closes on Escape from a host-page control too, without taking focus from it', async () => {
+    const container = await render(
+      <>
+        <input id="host-input" style={{ padding: '17px' }} />
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const input = container.querySelector<HTMLInputElement>('#host-input')!;
+    input.focus();
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.querySelector('.rem-panel')).toBeNull();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('leaves Escape alone when the host page already handled it', async () => {
+    const container = await render(
+      <>
+        <input id="host-input" style={{ padding: '17px' }} />
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const input = container.querySelector<HTMLInputElement>('#host-input')!;
+    input.addEventListener('keydown', (e) => e.preventDefault()); // e.g. the host's own modal consumed it
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(container.querySelector('.rem-panel')).not.toBeNull();
   });
 
   it('keeps the page free of badges until you point at a flagged element, and follows the appearance prop', async () => {
