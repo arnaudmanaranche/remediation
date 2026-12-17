@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift, type Issue } from './scan.js';
@@ -150,13 +150,20 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && open) {
-      event.stopPropagation();
+  // Escape closes the panel wherever focus is (it often is on a host-page control after you click
+  // through the page), unless the host already used the key. Focus goes back to the pill only when
+  // it was inside the overlay; otherwise it stays on the control you were using.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const inside = rootRef.current?.contains(document.activeElement);
       setOpen(false);
-      pillRef.current?.focus();
-    }
-  };
+      if (inside) pillRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   const total = drifts.reduce((n, d) => n + d.issues.length, 0);
   const status = total === 0 ? 'clean' : 'drift';
@@ -168,7 +175,6 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
         className="rem-root"
         data-appearance={appearance}
         {...{ [OVERLAY_ATTR]: '' }}
-        onKeyDown={onKeyDown}
       >
         {showPins &&
           drifts.map((drift, i) => {
