@@ -22,8 +22,12 @@ const UA_PROPS = [
 ] as const;
 
 export interface UaDefaults {
-  /** Defaults for `tag` when its parent's font-size is `parentFontPx`; null if unavailable. */
-  get(tag: string, parentFontPx: number): UaStyle | null;
+  /**
+   * Defaults for `tag` when its parent's font-size is `parentFontPx`; null if unavailable.
+   * `type` is an `<input>`'s type: a checkbox, radio or range has native margins a text input
+   * does not, so each type gets its own baseline.
+   */
+  get(tag: string, parentFontPx: number, type?: string): UaStyle | null;
   dispose(): void;
 }
 
@@ -46,8 +50,8 @@ export function createUaDefaults(doc: Document = document): UaDefaults {
   };
 
   return {
-    get(tag, parentFontPx) {
-      const key = `${tag}@${parentFontPx}`;
+    get(tag, parentFontPx, type) {
+      const key = `${tag}${type ? `[${type}]` : ''}@${parentFontPx}`;
       if (cache.has(key)) return cache.get(key) ?? null;
 
       let result: UaStyle | null = null;
@@ -60,6 +64,7 @@ export function createUaDefaults(doc: Document = document): UaDefaults {
           const el = fdoc.createElement(tag);
           // Links only get the UA link colour when they match :link, i.e. have an href.
           if (tag === 'a' || tag === 'area') el.setAttribute('href', '#');
+          if (tag === 'input' && type) el.setAttribute('type', type);
           fdoc.body.appendChild(el);
           const style = fwin.getComputedStyle(el);
           const values: Record<string, string> = {};

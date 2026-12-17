@@ -225,3 +225,39 @@ describe('driftSignature', () => {
     expect(a).not.toBe(b);
   });
 });
+
+describe('native form controls', () => {
+  it.each(['checkbox', 'radio'])('does not report the browser-default margin of an unstyled %s input', (type) => {
+    const host = mount(`<input type="${type}">`);
+    expect(props(host.firstElementChild!)).not.toContain('margin-top');
+    expect(props(host.firstElementChild!)).not.toContain('margin-bottom');
+  });
+
+  it('still reports an author margin on a checkbox', () => {
+    const host = mount(`<input type="checkbox" style="margin-top:13px">`);
+    expect(props(host.firstElementChild!)).toContain('margin-top');
+  });
+});
+
+describe('UA defaults per input type', () => {
+  it('builds the pristine element with the same type, and caches each type separately', () => {
+    const defaults = createUaDefaults(document);
+    defaults.get('div', 16); // creates the hidden frame
+    const frames = document.querySelectorAll<HTMLIFrameElement>(`iframe[${OVERLAY_ATTR}]`);
+    const frame = frames[frames.length - 1]; // the one this instance just created
+    const built: string[] = [];
+    const real = frame.contentDocument!.createElement.bind(frame.contentDocument!);
+    frame.contentDocument!.createElement = ((name: string) => {
+      const el = real(name);
+      built.push(name);
+      return el;
+    }) as typeof document.createElement;
+
+    const text = defaults.get('input', 16);
+    const checkbox = defaults.get('input', 16, 'checkbox');
+    defaults.get('input', 16, 'checkbox'); // cached
+    expect(built).toEqual(['input', 'input']); // text once, checkbox once
+    expect(checkbox).not.toBe(text);
+    defaults.dispose();
+  });
+});
