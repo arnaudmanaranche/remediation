@@ -125,3 +125,10 @@ describe('browser defaults are not drift', () => {
     expect(props(host.firstElementChild!)).toEqual(['margin-bottom']);
   });
 });
+
+describe('semi-transparent colours', () => {
+  it('reports a token colour used with transparency, which is not the token', () => {
+    const host = mount(`<div style="background-color:rgba(37, 99, 235, 0.5)">x</div>`);
+    expect(props(host.firstElementChild!)).toContain('background-color');
+  });
+});
