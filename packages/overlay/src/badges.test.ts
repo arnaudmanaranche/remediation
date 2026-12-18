@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placeBadges, badgeWidth, BADGE } from './badges.js';
+import { placeBadges, badgeWidth, BADGE, type Box } from './badges.js';
 
 const box = (left: number, top: number, width = 100, height = 30) => ({ left, top, width, height });
 
@@ -65,5 +65,44 @@ describe('badgeWidth and wider badges', () => {
         expect(apartX || apartY, `badges ${i} and ${j}`).toBe(true);
       }
     }
+  });
+});
+
+describe('placeBadges at scale', () => {
+  /** The straightforward version: every candidate spot is checked against every earlier badge. */
+  function naive(boxes: (Box | null)[], widths: number[]): ({ x: number; y: number } | null)[] {
+    const placed: { x: number; y: number; w: number }[] = [];
+    return boxes.map((b, i) => {
+      if (!b || (b.width === 0 && b.height === 0)) return null;
+      const w = widths[i] ?? BADGE;
+      const startX = b.left - 8;
+      const rightmost = Math.max(startX, b.left + b.width - w);
+      let x = startX;
+      let y = b.top - 8;
+      const hit = () => placed.find((p) => x < p.x + p.w && p.x < x + w && Math.abs(p.y - y) < BADGE);
+      for (let k = hit(); k; k = hit()) {
+        const next = k.x + k.w + 2;
+        if (next <= rightmost) x = next;
+        else { x = startX; y += BADGE + 2; }
+      }
+      placed.push({ x, y, w });
+      return { x, y };
+    });
+  }
+
+  it('places exactly where one-by-one checking against every earlier badge would', () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    const boxes = Array.from({ length: 300 }, () => (rnd() < 0.05 ? null : box(Math.floor(rnd() * 6) * 3, Math.floor(rnd() * 4) * 5, 20 + Math.floor(rnd() * 150), 20 + Math.floor(rnd() * 40))));
+    const widths = boxes.map(() => [18, 18, 25, 32][Math.floor(rnd() * 4)]);
+    expect(placeBadges(boxes, widths)).toEqual(naive(boxes, widths));
+  });
+
+  it('stays fast when thousands of badges pile onto one corner', () => {
+    const boxes = Array.from({ length: 3000 }, () => box(100, 50, 40, 30)); // narrow: they wrap into many rows
+    const started = performance.now();
+    const placed = placeBadges(boxes).map((p) => p!);
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(new Set(placed.map((p) => `${p.x},${p.y}`)).size).toBe(3000); // and none shares a spot
   });
 });
