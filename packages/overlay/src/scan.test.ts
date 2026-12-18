@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, afterAll } from 'vitest';
-import { scanDocument, scanElement, fixPrompt, describeElement, driftSignature, OVERLAY_ATTR } from './scan.js';
+import { scanDocument, scanElement, fixPrompt, groupDrifts, describeElement, driftSignature, OVERLAY_ATTR, placesBeyond, type Drift } from './scan.js';
 import { tokensFromConfig } from './tokens.js';
 import { createUaDefaults } from './ua-defaults.js';
 
@@ -109,7 +109,7 @@ describe('describeElement / fixPrompt', () => {
   it('builds an agent prompt naming the component and the replacements', () => {
     const host = mount(`<div style="padding-left:17px">x</div>`);
     const element = host.firstElementChild!;
-    const prompt = fixPrompt({ element, label: 'div', component: 'Card', issues: issues(element) });
+    const prompt = fixPrompt(groupDrifts([{ element, label: 'div', component: 'Card', issues: issues(element) }])[0]);
     expect(prompt).toContain('`Card` component');
     expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
   });
@@ -272,5 +272,76 @@ describe('translucent tokens', () => {
     const issue = scanElement(other, translucent, window, ua)[0];
     expect(issue.nearest?.name).toBe('colors.shadow'); // suggests the translucent token, not plain black
     expect(issue.nearest?.value).toBe('rgba(0, 0, 0, 0.1)');
+  });
+});
+
+describe('groupDrifts', () => {
+  const drift = (html: string, component?: string): Drift => {
+    const host = mount(html);
+    const element = host.firstElementChild!;
+    return { element, label: describeElement(element), component, issues: issues(element) };
+  };
+
+  it('merges elements with identical issues into one finding and counts who is affected', () => {
+    const groups = groupDrifts([
+      drift('<li class="item" style="padding-left:17px"></li>', 'Row'),
+      drift('<p style="color:#ff00ff"></p>', 'Card'),
+      drift('<li class="item" style="padding-left:17px"></li>', 'Row'),
+      drift('<li class="item" style="padding-left:17px"></li>', 'Other'),
+    ]);
+    expect(groups).toHaveLength(2); // ordered by first appearance
+    expect(groups[0].drifts).toHaveLength(3);
+    expect(groups[0].affected).toEqual([{ name: 'Row', count: 2 }, { name: 'Other', count: 1 }]);
+    expect(groups[1].drifts).toHaveLength(1);
+  });
+
+  it('does not merge when a value differs or there is an extra issue', () => {
+    const groups = groupDrifts([
+      drift('<div style="padding-left:17px"></div>'),
+      drift('<div style="padding-left:19px"></div>'), // different value
+      drift('<div style="padding-left:17px;color:#ff00ff"></div>'), // extra issue
+    ]);
+    expect(groups).toHaveLength(3);
+  });
+
+  it('does not merge findings whose property and value match but whose nearest token differs', () => {
+    // The same drifted value can point at different fixes (e.g. a different token set per theme), and a
+    // group gets ONE fix prompt, so they must stay apart. Only `nearest.name` differs here.
+    const [first] = [drift('<div style="padding-left:17px"></div>')];
+    const [issue] = first.issues;
+    expect(issue.nearest).toBeDefined();
+    const withNearest = (name: string): Drift => {
+      const element = mount('<div style="padding-left:17px"></div>').firstElementChild!;
+      return { element, label: describeElement(element), issues: [{ ...issue, nearest: { ...issue.nearest!, name } }] };
+    };
+    expect(groupDrifts([withNearest('spacing.md'), withNearest('spacing.lg')])).toHaveLength(2);
+    expect(groupDrifts([withNearest('spacing.md'), withNearest('spacing.md')])).toHaveLength(1); // same nearest still merges
+  });
+
+  it('labels members by element when there is no component, and writes one prompt for the whole group', () => {
+    const [group] = groupDrifts([
+      drift('<li class="item" style="padding-left:17px"></li>'),
+      drift('<li class="item" style="padding-left:17px"></li>'),
+    ]);
+    expect(group.affected).toEqual([{ name: 'li.item', count: 2 }]);
+    const prompt = fixPrompt(group);
+    expect(prompt).toContain('2 places: `li.item` ×2');
+    expect(prompt).toContain('Apply the same change to each of them');
+    expect(prompt).toContain('`padding-left`: `17px` is not a design token; use `spacing.md` (16px)');
+  });
+
+  it('says "and N more" in places, not in distinct names, in the prompt', () => {
+    // Seven names with two elements each: six are listed, one name is hidden, but it stands for two places.
+    const members = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((c) =>
+      Array.from({ length: 2 }, () => drift('<li class="a" style="padding-left:17px"></li>', c))
+    );
+    const [group] = groupDrifts(members);
+    expect(group.drifts).toHaveLength(14);
+    expect(group.affected).toHaveLength(7);
+    expect(placesBeyond(group, 6)).toBe(2);
+    const prompt = fixPrompt(group);
+    expect(prompt).toContain('14 places:');
+    expect(prompt).toContain(', and 2 more'); // one hidden name = two places, not "1 more"
+    expect(prompt).not.toContain(', and 1 more');
   });
 });
