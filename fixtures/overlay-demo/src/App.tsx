@@ -104,6 +104,13 @@ export function App() {
         <PrimaryButton>Save</PrimaryButton>
       </Card>
 
+      {/* A long page, to check that the overlay's numbers stay glued to their elements while scrolling. */}
+      <div style={{ height: 1000 }} aria-hidden="true" />
+
+      <Card title="Far below the fold">
+        <p style={{ marginTop: 0, color: '#6b7280' /* drift: gray500 is #71717a */ }}>Scroll fast: its number should not trail behind.</p>
+      </Card>
+
       <Card title="Drifting">
         <p style={{ marginTop: 0, color: '#6b7280' /* drift: gray500 is #71717a */ }}>
           Open the overlay panel (bottom right) to see what is off and what it should be.
@@ -112,6 +119,17 @@ export function App() {
           <BuyButton>Buy now</BuyButton>
           <Badge>New</Badge>
         </div>
+      </Card>
+
+      {/* A scrollable box inside the page: the overlay cannot rely on the document scrolling for these. */}
+      <Card title="Scrollable list">
+        <ul id="demo-list" style={{ margin: 0, padding: 0, listStyle: 'none', height: 160, overflow: 'auto', border: '1px solid #e4e4e7' }}>
+          {Array.from({ length: 10 }, (_, i) => (
+            <li key={i} style={{ height: 40, marginTop: i % 2 ? 13 /* drift: no 13px token */ : 8, paddingLeft: 16 }}>
+              Item {i + 1}
+            </li>
+          ))}
+        </ul>
       </Card>
     </main>
   );

@@ -175,33 +175,128 @@ describe('<Remediation />', () => {
     expect(container.querySelector('.rem-panel')).not.toBeNull();
   });
 
-  it('keeps the page free of badges until you point at a flagged element, and follows the appearance prop', async () => {
+  describe('numbers on the page', () => {
     // jsdom has no layout (every box is 0x0, which the overlay skips), so give elements a size.
-    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-      x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
-    });
-    const container = await render(
-      <>
-        <p id="flagged" style={{ padding: '17px' }}>drift</p>
-        <p id="fine" style={{ padding: '16px' }}>fine</p>
-        <Remediation tokens={tokens} appearance="dark" />
-      </>
-    );
-    expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
-    expect(container.querySelector('.rem-pin')).not.toBeNull(); // outlined...
-    expect(container.querySelector('.rem-badge')).toBeNull(); // ...but no badge yet
-
-    const point = async (selector: string) => {
-      await act(async () => {
-        container.querySelector(selector)!.dispatchEvent(new Event('pointermove', { bubbles: true }));
-        await new Promise((r) => setTimeout(r, 50));
+    const withLayout = () =>
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
       });
-    };
-    await point('#flagged');
-    expect(container.querySelector('.rem-badge')!.getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+    const mouse = (el: Element, type: 'mouseover' | 'mouseout') =>
+      act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: type === 'mouseout' ? document.body : null })); });
 
-    await point('#fine');
-    expect(container.querySelector('.rem-badge')).toBeNull();
+    it('numbers every flagged element on the page with the same number as its panel row, no outlines at rest', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <p style={{ padding: '16px' }}>fine</p>
+          <p style={{ padding: '19px' }}>two</p>
+          <Remediation tokens={tokens} appearance="dark" defaultOpen />
+        </>
+      );
+      expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
+
+      const badges = Array.from(document.querySelectorAll('.rem-badge'));
+      expect(badges.map((b) => b.textContent)).toEqual(['1', '2']);
+      expect(badges[0].getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+      expect(badges[0].getAttribute('tabindex')).toBe('-1');
+      expect(Array.from(container.querySelectorAll('.rem-num')).map((n) => n.textContent)).toEqual(['1', '2']);
+      expect(document.querySelector('.rem-pin')).toBeNull();
+    });
+
+    it('links a panel row and its page number: hovering either activates both, and only the active one is outlined', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <p style={{ padding: '19px' }}>two</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const [badge1, badge2] = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+      const [row1] = Array.from(container.querySelectorAll('.rem-row'));
+
+      await mouse(row1, 'mouseover');
+      expect(badge1.dataset.active).toBe('true');
+      expect(badge2.dataset.active).toBe('false');
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1);
+      await mouse(row1, 'mouseout');
+      expect(document.querySelector('.rem-pin')).toBeNull();
+
+      await mouse(badge2, 'mouseover');
+      expect(container.querySelectorAll('.rem-row')[1].getAttribute('data-active')).toBe('true');
+      expect(document.querySelectorAll('.rem-pin')).toHaveLength(1);
+      await mouse(badge2, 'mouseout');
+      expect(document.querySelector('.rem-pin')).toBeNull();
+    });
+
+    it('keeps a focused row active when the pointer leaves a page number', async () => {
+      withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <p style={{ padding: '19px' }}>two</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const [badge1, badge2] = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+      const [row1] = Array.from(container.querySelectorAll('.rem-row'));
+
+      await act(async () => { row1.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+      expect(badge1.dataset.active).toBe('true');
+      await mouse(badge2, 'mouseover');
+      expect(badge1.dataset.active).toBe('false'); // the pointer's target takes over while it is on it
+      await mouse(badge2, 'mouseout');
+      expect(badge1.dataset.active).toBe('true'); // and the focused row is highlighted again
+      expect(badge2.dataset.active).toBe('false');
+    });
+
+    it('lives in the document layer (so the browser scrolls it with the page), outside the app tree and not scanned', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const layer = document.querySelector<HTMLElement>('.rem-layer')!;
+      expect(layer.parentElement).toBe(document.body);
+      expect(container.contains(layer)).toBe(false);
+      expect(layer.hasAttribute('data-remediation-overlay')).toBe(true); // the scanner skips it
+      expect(layer.querySelector('.rem-badge')).not.toBeNull();
+    });
+
+    it('positions numbers relative to the page layer from the first paint, even when the page loaded scrolled', async () => {
+      // The page is scrolled 300px, so the document layer's own rect sits at top: -300. The layer only
+      // exists after the client mount, so the first measuring render must wait for it.
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const layer = this.classList.contains('rem-layer'); // the layer starts at the document origin
+        const [left, top] = layer ? [0, -300] : [20, 100];
+        return { x: left, y: top, left, top, right: left + 100, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const badge = document.querySelector<HTMLElement>('.rem-badge')!;
+      expect(badge.style.top).toBe('392px'); // (100 - (-300)) in layer coordinates, hung 8px above the element
+      expect(badge.style.left).toBe('12px'); // 20 - 0, hung 8px left
+    });
+
+    it('hides the numbers with the switch', async () => {
+      const rect = withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      expect(document.querySelector('.rem-badge')).not.toBeNull();
+      await act(async () => { container.querySelector<HTMLInputElement>('.rem-switch input')!.click(); });
+      expect(document.querySelector('.rem-badge')).toBeNull();
+    });
   });
 
   describe('previewing a fix on the page', () => {

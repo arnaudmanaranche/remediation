@@ -23,7 +23,7 @@ describe('overlay palette', () => {
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();
-    const badgeSize = Number(/\.rem-badge \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const badgeSize = Number(/\.rem-badge(?:, \.rem-num)? \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
     expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
   });
 
@@ -34,5 +34,12 @@ describe('overlay palette', () => {
       expect(name).toMatch(/^remediation-overlay-/);
       expect(OVERLAY_CSS).toContain(`animation: ${name}`); // used under the same name it is declared with
     }
+  });
+
+  it('keeps the page layer just under the dock, so numbers cannot cover the panel or steal its clicks', () => {
+    const root = Number(/\.rem-root \{[^}]*z-index: (\d+)/.exec(OVERLAY_CSS)?.[1]);
+    const layer = Number(/\.rem-layer\.rem-root \{[^}]*z-index: (\d+)/.exec(OVERLAY_CSS)?.[1]);
+    expect(root).toBeGreaterThan(0);
+    expect(layer).toBeLessThan(root);
   });
 });
