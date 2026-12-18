@@ -375,7 +375,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                     style={{ left: pos.x, top: pos.y }}
                     aria-label={`Drift ${i + 1}: ${drift.component ?? drift.label}. Show details`}
                     onMouseEnter={() => setActive(drift.element)}
-                    onMouseLeave={() => setActive(null)}
+                    onMouseLeave={() => setActive(focusPreview?.drift.element ?? null)} // a focused row stays highlighted
                     onClick={() => select(drift)}
                   >
                     {i + 1}
