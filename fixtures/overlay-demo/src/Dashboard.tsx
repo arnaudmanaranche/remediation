@@ -68,6 +68,7 @@ function Bars() {
   );
 }
 
+const TABS = ['orders', 'refunds', 'payouts'] as const;
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 function Modal({ onClose }: { onClose: () => void }) {
@@ -113,7 +114,16 @@ function Modal({ onClose }: { onClose: () => void }) {
 }
 
 export function Dashboard() {
-  const [tab, setTab] = useState('orders');
+  const [tab, setTab] = useState<(typeof TABS)[number]>('orders');
+  // Tabs are one tab stop; the arrow keys (and Home/End) move between them and select as they go.
+  const onTabKey = (event: React.KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : step === undefined ? -1 : (TABS.indexOf(tab) + step + TABS.length) % TABS.length;
+    if (next < 0) return;
+    event.preventDefault();
+    setTab(TABS[next]);
+    document.getElementById(`tab-${TABS[next]}`)?.focus();
+  };
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState(false);
   const menuId = useId();
@@ -186,9 +196,9 @@ export function Dashboard() {
           </section>
 
           <section className="card">
-            <div className="tabs" role="tablist">
-              {['orders', 'refunds', 'payouts'].map((t) => (
-                <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="records-panel" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+            <div className="tabs" role="tablist" onKeyDown={onTabKey}>
+              {TABS.map((t) => (
+                <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} aria-controls="records-panel" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
                   {t[0].toUpperCase() + t.slice(1)}
                 </button>
               ))}
