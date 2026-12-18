@@ -41,17 +41,31 @@ interface Placed extends Position {
  * don't jump between renders.
  */
 export function placeBadges(boxes: (Box | null)[], widths: number[] = []): (Position | null)[] {
-  const placed: Placed[] = [];
-  const blocker = (x: number, y: number, w: number) =>
-    placed.find((p) => x < p.x + p.w && p.x < x + w && Math.abs(p.y - y) < BADGE);
+  // Placed badges by band of height BADGE: one that blocks a spot at `y` has a y within BADGE of it, so
+  // it is in the band of `y` or a neighbour. Looking only there keeps each check short when many
+  // badges are placed.
+  const bands = new Map<number, Placed[]>();
+  const blocker = (x: number, y: number, w: number) => {
+    const band = Math.floor(y / BADGE);
+    for (let b = band - 1; b <= band + 1; b++) {
+      const hit = bands.get(b)?.find((p) => x < p.x + p.w && p.x < x + w && Math.abs(p.y - y) < BADGE);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  // Where the last badge with the same start, width and reach ended up. Placed badges are never
+  // removed, so every spot that one walked past is still blocked for the next: it can resume there
+  // (without this, N badges on one corner would each re-walk all the rows before them).
+  const resume = new Map<string, Position>();
 
   return boxes.map((box, i) => {
     if (!box || (box.width === 0 && box.height === 0)) return null;
     const w = widths[i] ?? BADGE;
     const startX = box.left - OVERHANG;
     const rightmost = Math.max(startX, box.left + box.width - w); // keep it along the element's own edge
-    let x = startX;
-    let y = box.top - OVERHANG;
+    const top = box.top - OVERHANG;
+    const hint = `${startX}|${top}|${w}|${rightmost}`;
+    let { x, y } = resume.get(hint) ?? { x: startX, y: top };
     // Each pass either moves right past a blocker (bounded by `rightmost`) or drops to a new row,
     // and rows are finite because only finitely many badges are placed: so this terminates.
     for (let blocking = blocker(x, y, w); blocking; blocking = blocker(x, y, w)) {
@@ -63,7 +77,12 @@ export function placeBadges(boxes: (Box | null)[], widths: number[] = []): (Posi
         y += ROW;
       }
     }
-    placed.push({ x, y, w });
+    const at = { x, y, w };
+    const band = Math.floor(y / BADGE);
+    const inBand = bands.get(band);
+    if (inBand) inBand.push(at);
+    else bands.set(band, [at]);
+    resume.set(hint, { x, y });
     return { x, y };
   });
 }
