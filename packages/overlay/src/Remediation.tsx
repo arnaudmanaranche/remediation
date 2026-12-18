@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
+import { restoreStyle } from './preview-style.js';
+import { growRadius } from './radius.js';
 import { driftSignature, fixPrompt, OVERLAY_ATTR, scanDocument, type Drift, type Issue } from './scan.js';
 import { OVERLAY_CSS } from './styles.js';
 import { tokensFromConfig, type TokenSet } from './tokens.js';
@@ -25,9 +27,19 @@ const RESCAN_MS = 250;
 const COPY_FEEDBACK_MS = 1600;
 
 type CopyState = { index: number; status: 'done' | 'failed' } | null;
+/** What is being previewed on the page: all of a drift's fixes, or one issue's. */
+type Preview = { drift: Drift; issue: Issue | null } | null;
 
 function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
   return typeof (t as TokenSet).colors === 'object' && typeof (t as TokenSet).spacing === 'object';
+}
+
+const PIN_GROW = 2; // px the outline sits outside the element
+
+/** Corner radius of the pin: the element's own, grown by the outline offset so the curves stay concentric. */
+function pinRadius(element: Element, corner: 'TopLeft' | 'TopRight' | 'BottomRight' | 'BottomLeft'): string {
+  const value = getComputedStyle(element)[`border${corner}Radius` as 'borderTopLeftRadius'];
+  return growRadius(value, PIN_GROW);
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -50,6 +62,11 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [copy, setCopy] = useState<CopyState>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copyTimer.current), []);
+  // Hover and keyboard focus each ask for a preview; whichever is still active keeps it, so ending
+  // one (the pointer leaves) does not cancel the other (focus is still on the row).
+  const [hoverPreview, setHoverPreview] = useState<Preview>(null);
+  const [focusPreview, setFocusPreview] = useState<Preview>(null);
+  const preview = hoverPreview ?? focusPreview;
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -57,11 +74,18 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
   const panelId = useId();
   const driftsRef = useRef<Drift[]>([]);
+  const previewing = useRef(false); // a preview is rewriting inline styles: don't rescan the result
+  const missedChange = useRef(false); // the app changed while previewing: rescan afterwards
+  const afterPreview = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // that rescan's timer
   driftsRef.current = drifts;
 
   useEffect(() => () => defaultsRef.current?.dispose(), []);
 
   const rescan = useCallback(() => {
+    if (previewing.current) {
+      missedChange.current = true;
+      return;
+    }
     defaultsRef.current ??= createUaDefaults();
     const next = scanDocument(tokens, document, window, defaultsRef.current);
     const sig = driftSignature(next);
@@ -80,6 +104,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     rescan();
 
     const observer = new MutationObserver((records) => {
+      if (previewing.current) {
+        missedChange.current = true; // includes our own preview writes; harmless, one rescan afterwards
+        return;
+      }
       // Ignore our own DOM updates, or rescanning would feed itself.
       if (records.every((r) => r.target instanceof Node && rootRef.current?.contains(r.target))) return;
       schedule();
@@ -106,6 +134,37 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       window.removeEventListener('scroll', reposition, { capture: true });
     };
   }, [rescan]);
+
+  // Preview: apply the suggested token values to the real element while a row/line is hovered or
+  // focused, and restore its `style` attribute verbatim when that ends. Snapshotting the whole
+  // attribute is deliberate: removing a shorthand such as `border-color` would also drop the
+  // element's own longhands.
+  useEffect(() => {
+    if (!preview) return;
+    const element = preview.drift.element as HTMLElement;
+    const fixes = (preview.issue ? [preview.issue] : preview.drift.issues).filter((i) => i.nearest);
+    if (!element.isConnected || !element.style || fixes.length === 0) return;
+
+    const original = element.getAttribute('style');
+    previewing.current = true;
+    for (const issue of fixes) element.style.setProperty(issue.property, issue.nearest!.value, 'important');
+    const applied = element.getAttribute('style');
+    setFrame((n) => n + 1); // layout may have moved: re-measure the outlines
+
+    return () => {
+      restoreStyle(element, original, applied); // the original, plus anything the app changed meanwhile
+      previewing.current = false;
+      setFrame((n) => n + 1);
+      if (missedChange.current) {
+        missedChange.current = false;
+        clearTimeout(afterPreview.current);
+        afterPreview.current = setTimeout(rescan, RESCAN_MS);
+      }
+    };
+  }, [preview, rescan]);
+  // Declared after the preview effect: on unmount cleanups run in order, so this clears the timer the
+  // preview's own cleanup may just have set, and a removed overlay never scans the page again.
+  useEffect(() => () => clearTimeout(afterPreview.current), []);
 
   // Pointing at a flagged element on the page makes it the active one (shows its badge), so
   // the page can stay free of badges until you look at something.
@@ -191,7 +250,16 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                 key={i}
                 className="rem-pin"
                 data-active={active === drift.element}
-                style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
+                style={{
+                  left: r.left - PIN_GROW,
+                  top: r.top - PIN_GROW,
+                  width: r.width + PIN_GROW * 2,
+                  height: r.height + PIN_GROW * 2,
+                  borderTopLeftRadius: pinRadius(drift.element, 'TopLeft'),
+                  borderTopRightRadius: pinRadius(drift.element, 'TopRight'),
+                  borderBottomRightRadius: pinRadius(drift.element, 'BottomRight'),
+                  borderBottomLeftRadius: pinRadius(drift.element, 'BottomLeft'),
+                }}
               >
                 {active === drift.element && (
                   <button
@@ -216,7 +284,9 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                   <p>
                     {total === 0
                       ? 'Nothing off-token on this screen'
-                      : `${plural(total, 'issue', 'issues')} in ${plural(drifts.length, 'element', 'elements')}`}
+                      : preview
+                        ? 'Previewing the token on the page'
+                        : `${plural(total, 'issue', 'issues')} in ${plural(drifts.length, 'element', 'elements')}`}
                   </p>
                 </div>
                 <label className="rem-switch">
@@ -242,10 +312,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       className="rem-row"
                       data-row={i}
                       data-active={active === drift.element}
-                      onMouseEnter={() => setActive(drift.element)}
-                      onMouseLeave={() => setActive(null)}
-                      onFocus={() => setActive(drift.element)}
-                      onBlur={() => setActive(null)}
+                      onMouseEnter={() => { setActive(drift.element); setHoverPreview({ drift, issue: null }); }}
+                      onMouseLeave={() => { setHoverPreview(null); setActive(focusPreview?.drift.element ?? null); }}
+                      onFocus={() => { setActive(drift.element); setFocusPreview({ drift, issue: null }); }}
+                      onBlur={() => { setFocusPreview(null); setActive(hoverPreview?.drift.element ?? null); }}
                     >
                       <div className="rem-row-head">
                         <span className="rem-num" aria-hidden="true">{i + 1}</span>
@@ -265,7 +335,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
                       </div>
                       <ul className="rem-issues">
                         {drift.issues.map((issue, j) => (
-                          <IssueRow key={j} issue={issue} />
+                          <IssueRow key={j} issue={issue} onPreview={(next) => setHoverPreview({ drift, issue: next })} /* leaving a line falls back to the row's own preview */ />
                         ))}
                       </ul>
                     </li>
@@ -298,9 +368,17 @@ function isColor(value: string): boolean {
   return /^#|^rgb/i.test(value);
 }
 
-function IssueRow({ issue }: { issue: Issue }): ReactElement {
+export function IssueRow({ issue, onPreview }: { issue: Issue; onPreview: (issue: Issue | null) => void }): ReactElement {
   return (
-    <li className="rem-issue">
+    <li
+      className="rem-issue"
+      data-previewable={issue.nearest ? '' : undefined}
+      title={issue.nearest ? 'Hover to preview this token on the page' : undefined}
+      // Only a line with a suggested token can be previewed; hovering the others must not claim a
+      // preview or end the row's own.
+      onMouseEnter={issue.nearest ? () => onPreview(issue) : undefined}
+      onMouseLeave={issue.nearest ? () => onPreview(null) : undefined}
+    >
       <span className="rem-prop">{issue.property}</span>
       <span className="rem-vals">
         {isColor(issue.value) && <i className="rem-swatch" style={{ background: issue.value }} />}
@@ -312,7 +390,6 @@ function IssueRow({ issue }: { issue: Issue }): ReactElement {
             <span className="rem-mono rem-to">
               {issue.nearest.name} <small>{issue.nearest.value}</small>
             </span>
-            {issue.nearMiss && <span className="rem-near">near miss</span>}
           </>
         )}
       </span>

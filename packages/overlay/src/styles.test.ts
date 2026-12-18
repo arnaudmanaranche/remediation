@@ -26,4 +26,13 @@ describe('overlay palette', () => {
     const badgeSize = Number(/\.rem-badge \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
     expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
   });
+
+  it('uses a package-specific keyframes name, so it cannot collide with a host animation', () => {
+    const declared = [...OVERLAY_CSS.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]);
+    expect(declared.length).toBeGreaterThan(0);
+    for (const name of declared) {
+      expect(name).toMatch(/^remediation-overlay-/);
+      expect(OVERLAY_CSS).toContain(`animation: ${name}`); // used under the same name it is declared with
+    }
+  });
 });

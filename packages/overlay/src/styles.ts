@@ -19,7 +19,7 @@ const LIGHT = `
   --label: #1d1d1f;
   --label2: rgba(60, 60, 67, 0.74);
   --red: #d70015;
-  --red-ui: #ff3b30;
+  --mark: #e88a00;
   --accent: #007aff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 `;
@@ -35,7 +35,7 @@ const DARK = `
   --label: #f5f5f7;
   --label2: rgba(235, 235, 245, 0.7);
   --red: #ff6961;
-  --red-ui: #ff453a;
+  --mark: #ff9f0a;
   --accent: #0a84ff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 `;
@@ -70,9 +70,10 @@ export const OVERLAY_CSS = `
 .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Outlines drawn over the page */
-/* A thin outline for every drift; the badge and a faint tint only for the one you are on. */
-.rem-pin { position: fixed; border-radius: 4px; outline: 1px solid color-mix(in srgb, var(--red-ui) 80%, transparent); pointer-events: none; }
-.rem-pin[data-active="true"] { outline: 2px solid var(--red-ui); background: color-mix(in srgb, var(--red-ui) 7%, transparent); }
+/* A soft amber outline for every drift (a heads-up, not an error); the badge and a faint tint only for
+   the one you are on. The pin sits 2px off the element and copies its corner radii (set inline). */
+.rem-pin { position: fixed; outline: 1px solid color-mix(in srgb, var(--mark) 50%, transparent); pointer-events: none; }
+.rem-pin[data-active="true"] { outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); }
 .rem-badge {
   position: absolute; top: -8px; left: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   display: flex; align-items: center; justify-content: center; pointer-events: auto;
@@ -125,7 +126,8 @@ export const OVERLAY_CSS = `
 .rem-copy[data-state="failed"] { color: var(--red); }
 
 .rem-issues { margin: 2px 0 0 24px; }
-.rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 0; }
+.rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
+.rem-issue[data-previewable]:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
 .rem-prop { font-size: 12px; color: var(--muted); }
 .rem-vals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 /* What it is now is quiet; what to use is the primary reading. Weight and neutrals, not red/green. */
@@ -134,7 +136,6 @@ export const OVERLAY_CSS = `
 .rem-to small { color: var(--muted); font: inherit; font-weight: 400; }
 .rem-arrow { color: var(--muted); }
 .rem-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 0.5px rgba(128, 128, 128, 0.7); }
-.rem-near { font-size: 12px; color: var(--muted); }
 
 .rem-empty { padding: 28px 16px 32px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .rem-empty svg { color: var(--muted); margin-bottom: 4px; }
@@ -143,12 +144,14 @@ export const OVERLAY_CSS = `
 
 .rem-pill { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px; }
 .rem-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-strong); }
-.rem-pill[data-status="drift"] .rem-dot { background: var(--red-ui); }
+.rem-pill[data-status="drift"] .rem-dot { background: var(--mark); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rem-panel { animation: rem-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
-  .rem-pill, .rem-row, .rem-iconbtn, .rem-copy, .rem-pin { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
+  .rem-panel { animation: remediation-overlay-in 0.14s cubic-bezier(0.25, 1, 0.5, 1); }
+  .rem-pill, .rem-row, .rem-iconbtn, .rem-copy { transition: background-color 0.12s, transform 0.12s, box-shadow 0.12s; }
+  .rem-pin { transition: outline-color 0.18s ease-out, outline-width 0.18s ease-out, background-color 0.18s ease-out; animation: remediation-overlay-fade 0.22s ease-out; }
   .rem-switch input, .rem-switch input::before { transition: background-color 0.16s, transform 0.16s; }
 }
-@keyframes rem-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes remediation-overlay-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes remediation-overlay-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 `;
