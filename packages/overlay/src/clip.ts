@@ -88,6 +88,8 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
   return elements.map((el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) return null;
+    // Takes up room but is not painted (`hidden`, or `collapse` outside a table): nothing to point at.
+    if (win.getComputedStyle(el).visibility !== 'visible') return null;
     let box: Box = { left: r.left, top: r.top, width: r.width, height: r.height };
 
     // An out-of-flow element is not clipped by the ancestors between it and its containing block.

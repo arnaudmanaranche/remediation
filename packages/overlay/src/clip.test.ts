@@ -32,6 +32,15 @@ function scrollBox(childStyle = '') {
 }
 
 describe('visibleBoxes', () => {
+  it('gives no box to an element that is not painted, but keeps one for a visible child of a hidden parent', () => {
+    const host = mount('<div id="p" style="visibility:hidden"><div id="h"></div><div id="v" style="visibility:visible"></div></div>');
+    const [h, v] = [host.querySelector('#h')!, host.querySelector('#v')!];
+    place(host.querySelector('#p')!, { left: 0, top: 0, width: 50, height: 50 });
+    place(h, { left: 0, top: 0, width: 20, height: 20 });
+    place(v, { left: 0, top: 20, width: 20, height: 20 });
+    expect(visibleBoxes([h, v])).toEqual([null, { left: 0, top: 20, width: 20, height: 20 }]);
+  });
+
   it('returns the element’s own box when nothing clips it', () => {
     const host = mount('<div id="a"></div>');
     const a = host.querySelector('#a')!;
