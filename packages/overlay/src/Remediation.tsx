@@ -1,7 +1,7 @@
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { badgeWidth, placeBadges, type Box } from './badges.js';
-import { visibleBoxes } from './clip.js';
+import { badgeWidth, clampBadge, placeBadges, type Box, type Position } from './badges.js';
+import { occludedFlags, pinnedFlags, viewLimits, visibleBoxes } from './clip.js';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
@@ -40,6 +40,8 @@ function isTokenSet(t: TokenSet | Record<string, string>): t is TokenSet {
 }
 
 const PIN_GROW = 2; // px the outline sits outside the element
+const EDGE = 2; // keep numbers this far from every page/viewport edge so they are never cut off
+const VIEWPORT_ORIGIN = { left: 0, top: 0 };
 
 // useLayoutEffect warns when it is called during a server render (React 18), where it does nothing.
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -128,7 +130,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
         return;
       }
       // Ignore our own DOM updates, or rescanning would feed itself.
-      const ours = (n: Node) => rootRef.current?.contains(n) || layerRef.current?.contains(n);
+      const ours = (n: Node) => (n instanceof Element ? n : n.parentElement)?.closest(`[${OVERLAY_ATTR}]`) != null;
       if (records.every((r) => r.target instanceof Node && ours(r.target))) return;
       schedule();
     });
@@ -139,7 +141,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     let raf = 0;
     const reposition = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setFrame((n) => n + 1));
+      // Scroll events fire just before animation frames, so this callback still runs before the
+      // frame paints. flushSync commits the new positions in that same frame: a plain setState
+      // would be rendered after the paint, leaving numbers one frame behind a scrolling box.
+      raf = requestAnimationFrame(() => flushSync(() => setFrame((n) => n + 1)));
     };
     window.addEventListener('resize', schedule);
     window.addEventListener('resize', reposition);
@@ -245,19 +250,88 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   // One entry per flagged element, carrying its finding's number: ten identical list rows read as
   // "3, 3, 3, …" on the page, i.e. one problem.
   const members = groups.flatMap((group, g) => group.drifts.map((drift) => ({ drift, group, n: g + 1 })));
-  const origin = layerRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  const origin = layerRef.current?.getBoundingClientRect() ?? VIEWPORT_ORIGIN;
   // Measuring needs a browser (`window`, layout), so it waits for the client mount: the server render
   // and the first client render draw no numbers.
   const measuring = mounted && showPins;
   // Only what is actually on screen: an item scrolled out of a list/overflow box gets no number.
-  const visible = measuring ? visibleBoxes(members.map((m) => m.drift.element)) : [];
-  const badgePositions = measuring
-    ? placeBadges(
-        members.map((m, i) => (m.drift.element.isConnected && visible[i] ? toLayer(visible[i]!, origin) : null)),
-        members.map((m) => badgeWidth(String(m.n)))
-      )
-    : [];
+  const elements = members.map((m) => m.drift.element);
+  const visible = measuring ? visibleBoxes(elements) : [];
+  // Fixed/sticky elements don't scroll with the document, so theirs go in a viewport-fixed layer.
+  const pinned = measuring ? pinnedFlags(elements) : [];
+  // Something else on top (a modal backdrop, an open menu): don't number what you can't see.
+  const covered = measuring ? occludedFlags(elements, visible, `[${OVERLAY_ATTR}]`) : [];
+  const limits = measuring ? viewLimits() : { page: null, viewport: null };
+  const badgePositions: (Position | null)[] = members.map(() => null);
+  const originOf = (i: number) => (pinned[i] ? VIEWPORT_ORIGIN : origin);
+  for (const wantPinned of [false, true]) {
+    const idx = members.map((_, i) => i).filter((i) => !!pinned[i] === wantPinned);
+    const placed = placeBadges(
+      idx.map((i) => (elements[i].isConnected && visible[i] && !covered[i] ? toLayer(visible[i]!, originOf(i)) : null)),
+      idx.map((i) => badgeWidth(String(members[i].n)))
+    );
+    // What the layer can show: the page for the document layer, the window for the viewport layer.
+    const limit = measuring ? (wantPinned ? limits.viewport : limits.page) : null;
+    const bounds = limit && toLayer(limit, wantPinned ? VIEWPORT_ORIGIN : origin);
+    idx.forEach((i, k) => {
+      const p = placed[k];
+      badgePositions[i] = p && clampBadge(p, badgeWidth(String(members[i].n)), bounds, EDGE);
+    });
+  }
+  // A finding on many elements shows its number once; the other members are quiet dots.
+  const numbered = new Set<string>();
+  const repeat = members.map((m, i) => {
+    if (!badgePositions[i]) return false;
+    if (numbered.has(m.group.key)) return true;
+    numbered.add(m.group.key);
+    return false;
+  });
   const status = groups.length === 0 ? 'clean' : 'drift';
+
+  const renderBadge = ({ drift, group, n }: (typeof members)[number], i: number) => {
+    const pos = badgePositions[i];
+    if (!pos) return null;
+    // Active when its finding is (all members light up), or when only this member is targeted.
+    const isActive = active?.key === group.key && (!active.element || active.element === drift.element);
+    const r = toLayer(visible[i]!, originOf(i));
+    const natural = drift.element.getBoundingClientRect();
+    // Where a scroll box cuts the element off, the outline's rounded corners would be wrong.
+    const clipped = Math.abs(r.width - natural.width) > 0.5 || Math.abs(r.height - natural.height) > 0.5;
+    return (
+      <Fragment key={i}>
+        {isActive && (
+          <div
+            className="rem-pin"
+            style={{
+              ...(pinned[i] ? { position: 'fixed' as const } : null),
+              left: r.left - PIN_GROW,
+              top: r.top - PIN_GROW,
+              width: r.width + PIN_GROW * 2,
+              height: r.height + PIN_GROW * 2,
+              borderTopLeftRadius: clipped ? 0 : pinRadius(drift.element, 'TopLeft'),
+              borderTopRightRadius: clipped ? 0 : pinRadius(drift.element, 'TopRight'),
+              borderBottomRightRadius: clipped ? 0 : pinRadius(drift.element, 'BottomRight'),
+              borderBottomLeftRadius: clipped ? 0 : pinRadius(drift.element, 'BottomLeft'),
+            }}
+          />
+        )}
+        <button
+          type="button"
+          className="rem-badge"
+          data-active={isActive}
+          data-repeat={repeat[i]}
+          tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+          style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
+          aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
+          onMouseEnter={() => setActive({ key: group.key })}
+          onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
+          onClick={() => select(group)}
+        >
+          {n}
+        </button>
+      </Fragment>
+    );
+  };
 
   return (
     <>
@@ -392,55 +466,19 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       </div>
       {mounted &&
         createPortal(
-          // Anchored to the document (absolute, in <body>), not the viewport: the browser scrolls it
-          // with the page, so numbers cannot lag behind their elements while scrolling. Positions are
-          // measured relative to this layer's own origin, so it works wherever <body> sits. The scroll
-          // handler only has to correct nested scroll containers and fixed elements.
-          <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
-            {measuring &&
-              members.map(({ drift, group, n }, i) => {
-                const pos = badgePositions[i];
-                if (!pos) return null;
-                // Active when its finding is (all members light up), or when only this member is targeted.
-                const isActive = active?.key === group.key && (!active.element || active.element === drift.element);
-                const r = toLayer(visible[i]!, origin);
-                const natural = drift.element.getBoundingClientRect();
-                // Where a scroll box cuts the element off, the outline's rounded corners would be wrong.
-                const clipped = Math.abs(r.width - natural.width) > 0.5 || Math.abs(r.height - natural.height) > 0.5;
-                return (
-                  <Fragment key={i}>
-                    {isActive && (
-                      <div
-                        className="rem-pin"
-                        style={{
-                          left: r.left - PIN_GROW,
-                          top: r.top - PIN_GROW,
-                          width: r.width + PIN_GROW * 2,
-                          height: r.height + PIN_GROW * 2,
-                          borderTopLeftRadius: clipped ? 0 : pinRadius(drift.element, 'TopLeft'),
-                          borderTopRightRadius: clipped ? 0 : pinRadius(drift.element, 'TopRight'),
-                          borderBottomRightRadius: clipped ? 0 : pinRadius(drift.element, 'BottomRight'),
-                          borderBottomLeftRadius: clipped ? 0 : pinRadius(drift.element, 'BottomLeft'),
-                        }}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      className="rem-badge"
-                      data-active={isActive}
-                      tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
-                      style={{ left: pos.x, top: pos.y }}
-                      aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
-                      onMouseEnter={() => setActive({ key: group.key })}
-                      onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
-                      onClick={() => select(group)}
-                    >
-                      {n}
-                    </button>
-                  </Fragment>
-                );
-              })}
-          </div>,
+          // Two layers, both under the panel. The document layer is absolute in <body>: the browser
+          // scrolls it with the page, so numbers cannot lag behind their elements. The viewport
+          // layer holds numbers for fixed/sticky elements, which do not scroll with the document.
+          // Positions are measured relative to each layer's own origin. The scroll handler only has
+          // to correct nested scroll containers.
+          <>
+            <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
+              {measuring && members.map((m, i) => (pinned[i] ? null : renderBadge(m, i)))}
+            </div>
+            <div className="rem-root rem-pinlayer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
+              {measuring && members.map((m, i) => (pinned[i] ? renderBadge(m, i) : null))}
+            </div>
+          </>,
           document.body
         )}
       <style>{OVERLAY_CSS}</style>
@@ -448,7 +486,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   );
 }
 
-/** Who a finding affects: `Card p` for one element, `Card ×2, Row ×5 · 7 elements` for a group. */
+/**
+ * Who a finding affects. One element: `Card p`. Several: the elements when there are few kinds
+ * (`a ×6 in Dashboard`), else the components (`Kpi ×8, Field ×7 +2 more`), then the total.
+ */
 function Affected({ group }: { group: Group }): ReactElement {
   if (group.drifts.length === 1) {
     const [drift] = group.drifts;
@@ -459,8 +500,11 @@ function Affected({ group }: { group: Group }): ReactElement {
       </>
     );
   }
-  const shown = group.affected.slice(0, 2);
-  const more = placesBeyond(group, shown.length); // places, not names: a hidden name can stand for many
+  const byElement = group.labels.length <= 2;
+  const list = byElement ? group.labels : group.affected;
+  const shown = list.slice(0, 2);
+  const more = placesBeyond(list, shown.length); // places, not names: a hidden name can stand for many
+  const components = [...new Set(group.drifts.map((d) => d.component).filter((c): c is string => !!c))];
   return (
     <>
       {shown.map((a, k) => (
@@ -471,6 +515,7 @@ function Affected({ group }: { group: Group }): ReactElement {
         </Fragment>
       ))}
       {more > 0 && <span> +{more} more</span>}
+      {byElement && components.length > 0 && <span> in {components.slice(0, 2).join(', ')}</span>}
       <span> · {group.drifts.length} elements</span>
     </>
   );

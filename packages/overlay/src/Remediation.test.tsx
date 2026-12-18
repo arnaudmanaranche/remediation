@@ -407,9 +407,10 @@ describe('<Remediation />', () => {
     });
 
     it('counts hidden places, not hidden names, in "+N more"', async () => {
-      // Seven components with two elements each: two names are shown, five names hidden, but they stand for ten places.
+      // Seven components with two elements each (distinct element labels, so the row names components): two are shown,
+      // five names hidden, but they stand for ten places.
       const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff', 'Gg'];
-      const parts = names.map((name) => ({ [name]: () => <div className="cell" style={{ paddingLeft: '17px' }}>x</div> })[name]);
+      const parts = names.map((name) => ({ [name]: () => <div className={`cell-${name}`} style={{ paddingLeft: '17px' }}>x</div> })[name]);
       const container = await render(
         <>
           {parts.map((Part, i) => (
@@ -427,9 +428,91 @@ describe('<Remediation />', () => {
       expect(text).not.toContain('+5 more');
     });
 
+    it('numbers a finding once; its other members are quiet dots until it is active', async () => {
+      const rect = withLayout();
+      const container = await render(list);
+      const badges = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+      expect(badges.map((b) => b.dataset.repeat)).toEqual(['false', 'true', 'true', 'false']);
+
+      await mouse(container.querySelector('.rem-row')!, 'mouseover'); // active: every member shows the number (CSS keys off data-active)
+      expect(badges.slice(0, 3).map((b) => b.dataset.active)).toEqual(['true', 'true', 'true']);
+      rect.mockRestore();
+    });
+
     it('does not offer a members list for a finding with a single element', async () => {
       const container = await render(list);
       expect(container.querySelectorAll('.rem-more-toggle')).toHaveLength(1); // only the group of three
+    });
+  });
+
+  describe('layers', () => {
+    it('puts numbers for fixed/sticky elements in the viewport layer and the rest in the document layer, clamped off the edge', async () => {
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 0, y: 0, left: 0, top: 0, right: 100, bottom: 30, width: 100, height: 30, toJSON: () => ({}),
+      });
+      await render(
+        <>
+          <div id="toast" style={{ position: 'fixed', paddingLeft: '17px' }}>saved</div>
+          <p style={{ paddingLeft: '19px' }}>content</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const fixedBadge = document.querySelector<HTMLElement>('.rem-pinlayer .rem-badge');
+      const pageBadge = document.querySelector<HTMLElement>('.rem-layer .rem-badge');
+      expect(fixedBadge).not.toBeNull();
+      expect(pageBadge).not.toBeNull();
+      expect(document.querySelectorAll('.rem-badge')).toHaveLength(2);
+      expect(fixedBadge!.style.position).toBe('fixed');
+      expect(pageBadge!.style.left).toBe('2px'); // box at x=0 would put it at -8: kept on screen
+      expect(pageBadge!.style.top).toBe('2px');
+      rect.mockRestore();
+    });
+
+    it('keeps a number for an element in the far corner inside the window, not just off the top-left', async () => {
+      const size = (w: number, h: number) => {
+        Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });
+        Object.defineProperty(window, 'innerHeight', { value: h, configurable: true });
+      };
+      size(1000, 600);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 995, y: 595, left: 995, top: 595, right: 1095, bottom: 625, width: 100, height: 30, toJSON: () => ({}),
+      });
+      try {
+        await render(
+          <>
+            <div style={{ position: 'fixed', paddingLeft: '17px' }}>corner</div>
+            <Remediation tokens={tokens} />
+          </>
+        );
+        const badge = document.querySelector<HTMLElement>('.rem-pinlayer .rem-badge')!;
+        // Unclamped it would sit at 987,587 (8px up-left of the visible 5x5 corner), its 18px box hanging off the window.
+        expect(badge.style.left).toBe('980px'); // 1000 - 18 - 2
+        expect(badge.style.top).toBe('580px'); // 600 - 18 - 2
+      } finally {
+        size(1024, 768);
+      }
+    });
+
+    // A sticky element scrolls with the page until it sticks, then stays: it needs the viewport layer too, and so
+    // does anything inside a sticky/fixed bar (the ancestor decides, not the element itself).
+    it.each([
+      ['a sticky element', <div key="s" style={{ position: 'sticky', top: 0, paddingLeft: '17px' }}>bar</div>],
+      ['a child of a sticky bar', <header key="h" style={{ position: 'sticky', top: 0 }}><span style={{ paddingLeft: '17px' }}>title</span></header>],
+      ['a child of a fixed bar', <header key="f" style={{ position: 'fixed', top: 0 }}><span style={{ paddingLeft: '17px' }}>title</span></header>],
+    ])('draws the number for %s in the viewport layer, not the document layer', async (_name, pinned) => {
+      const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        x: 40, y: 40, left: 40, top: 40, right: 140, bottom: 70, width: 100, height: 30, toJSON: () => ({}),
+      });
+      await render(
+        <>
+          {pinned}
+          <Remediation tokens={tokens} />
+        </>
+      );
+      expect(document.querySelectorAll('.rem-pinlayer .rem-badge')).toHaveLength(1);
+      expect(document.querySelectorAll('.rem-layer .rem-badge')).toHaveLength(0);
+      expect(document.querySelector<HTMLElement>('.rem-pinlayer .rem-badge')!.style.position).toBe('fixed');
+      rect.mockRestore();
     });
   });
 
