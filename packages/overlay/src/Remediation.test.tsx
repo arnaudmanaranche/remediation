@@ -289,6 +289,27 @@ describe('<Remediation />', () => {
       expect(document.querySelector('.rem-pin')).toBeNull();
     });
 
+    it('keeps a focused row active when the pointer leaves a page number', async () => {
+      withLayout();
+      const container = await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <p style={{ padding: '19px' }}>two</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const [badge1, badge2] = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+      const [row1] = Array.from(container.querySelectorAll('.rem-row'));
+
+      await act(async () => { row1.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+      expect(badge1.dataset.active).toBe('true');
+      await mouse(badge2, 'mouseover');
+      expect(badge1.dataset.active).toBe('false'); // the pointer's target takes over while it is on it
+      await mouse(badge2, 'mouseout');
+      expect(badge1.dataset.active).toBe('true'); // and the focused row is highlighted again
+      expect(badge2.dataset.active).toBe('false');
+    });
+
     it('lives in the document layer (so the browser scrolls it with the page), outside the app tree and not scanned', async () => {
       const rect = withLayout();
       const container = await render(
