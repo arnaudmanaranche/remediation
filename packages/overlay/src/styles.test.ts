@@ -27,6 +27,10 @@ describe('overlay palette', () => {
     expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
   });
 
+  it('gives the focusable members toggle the 24px minimum height', () => {
+    expect(Number(/\.rem-more-toggle \{[^}]*min-height: (\d+)px/.exec(OVERLAY_CSS)?.[1])).toBeGreaterThanOrEqual(24);
+  });
+
   it('uses a package-specific keyframes name, so it cannot collide with a host animation', () => {
     const declared = [...OVERLAY_CSS.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]);
     expect(declared.length).toBeGreaterThan(0);

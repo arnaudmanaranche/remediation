@@ -143,7 +143,7 @@ export const OVERLAY_CSS = `
 .rem-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 0.5px rgba(128, 128, 128, 0.7); }
 
 .rem-more { margin: 2px 0 0 24px; }
-.rem-more-toggle { display: block; margin-left: -6px; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+.rem-more-toggle { display: block; margin-left: -6px; padding: 2px 6px; min-height: 24px; border-radius: 6px; font-size: 12px; color: var(--muted); }
 .rem-more-toggle:hover { background: var(--fill); color: var(--label); }
 .rem-members { margin-top: 2px; }
 .rem-member { margin-left: -6px; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: var(--muted); }
