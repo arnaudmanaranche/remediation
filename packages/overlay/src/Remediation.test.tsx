@@ -231,6 +231,22 @@ describe('<Remediation />', () => {
       expect(button.getAttribute('style')).toBe(before);
     });
 
+    it('does not rescan after the overlay unmounts with a change missed during a preview', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      await hover(container.querySelector('.rem-row')!);
+      await act(async () => { document.body.appendChild(document.createElement('i')); });
+      await settle(); // the rescan fires mid-preview and is held back as a missed change
+      const spy = vi.spyOn(window, 'getComputedStyle');
+      await act(async () => mounted.pop()!.unmount()); // the preview ends, which schedules the held-back rescan
+      await settle();
+      expect(spy).not.toHaveBeenCalled();
+    });
+
     describe('hover and focus together', () => {
       const setup = async () => {
         const container = await render(

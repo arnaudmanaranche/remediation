@@ -76,6 +76,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const driftsRef = useRef<Drift[]>([]);
   const previewing = useRef(false); // a preview is rewriting inline styles: don't rescan the result
   const missedChange = useRef(false); // the app changed while previewing: rescan afterwards
+  const afterPreview = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); // that rescan's timer
   driftsRef.current = drifts;
 
   useEffect(() => () => defaultsRef.current?.dispose(), []);
@@ -156,10 +157,14 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       setFrame((n) => n + 1);
       if (missedChange.current) {
         missedChange.current = false;
-        setTimeout(rescan, RESCAN_MS);
+        clearTimeout(afterPreview.current);
+        afterPreview.current = setTimeout(rescan, RESCAN_MS);
       }
     };
   }, [preview, rescan]);
+  // Declared after the preview effect: on unmount cleanups run in order, so this clears the timer the
+  // preview's own cleanup may just have set, and a removed overlay never scans the page again.
+  useEffect(() => () => clearTimeout(afterPreview.current), []);
 
   // Pointing at a flagged element on the page makes it the active one (shows its badge), so
   // the page can stay free of badges until you look at something.
