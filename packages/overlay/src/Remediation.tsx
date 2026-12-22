@@ -70,9 +70,16 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
       if (records.every((r) => r.target instanceof Node && rootRef.current?.contains(r.target))) return;
       schedule();
     });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
+    // Attributes that commonly switch styles (inline style, class, themes, disclosure state).
+    const attributeFilter = ['style', 'class', 'hidden', 'open', 'data-theme', 'data-state', 'data-mode', 'aria-expanded'];
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter });
     // <html> is scanned too (page background, base text colour), but sits outside <body>.
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter });
+    // Stylesheets live in <head>: a <style> added, removed or rewritten (dev servers hot-swap CSS this way).
+    observer.observe(document.head, { subtree: true, childList: true, characterData: true });
+    // A system light/dark switch changes computed colours without touching the DOM.
+    const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
+    dark?.addEventListener?.('change', schedule);
 
     let raf = 0;
     const reposition = () => {
@@ -87,6 +94,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
       clearTimeout(timer);
       cancelAnimationFrame(raf);
       observer.disconnect();
+      dark?.removeEventListener?.('change', schedule);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('resize', reposition);
       window.removeEventListener('scroll', reposition, { capture: true });

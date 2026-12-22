@@ -119,6 +119,40 @@ describe('<Remediation />', () => {
     }
   });
 
+  it('rescans when a stylesheet changes, as a dev server does when it hot-swaps CSS', async () => {
+    const container = await render(<p>text</p>);
+    const overlay = await render(<Remediation tokens={tokens} />);
+    const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
+    expect(text()).toContain('no drift');
+    const style = document.createElement('style');
+    document.head.appendChild(style);
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(text()).toContain('no drift');
+    style.textContent = 'p { padding-left: 17px }'; // rewritten in place
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(text()).not.toContain('no drift');
+    expect(container.querySelector('p')).not.toBeNull();
+    style.remove();
+  });
+
+  it('rescans when a theme attribute switches the styles', async () => {
+    await render(<p>text</p>);
+    const overlay = await render(<Remediation tokens={tokens} />);
+    const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
+    const style = document.createElement('style');
+    style.textContent = '[data-theme="loud"] p { padding-left: 17px }';
+    document.head.appendChild(style);
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(text()).toContain('no drift');
+    try {
+      document.body.setAttribute('data-theme', 'loud');
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+    } finally {
+      document.body.removeAttribute('data-theme');
+    }
+  });
+
   it('renders nothing when NODE_ENV is production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const container = await render(<Remediation tokens={tokens} />);
