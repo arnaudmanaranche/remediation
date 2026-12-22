@@ -532,6 +532,23 @@ describe('<Remediation />', () => {
       expect(text).not.toContain('+5 more');
     });
 
+    it('numbers the first member that is on screen, not one far below the window', async () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const top = this.id === 'far' ? 5000 : this.classList.contains('rem-layer') ? 0 : 40;
+        return { x: 10, y: top, left: 10, top, right: 110, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      await render(
+        <>
+          <p id="far" style={{ padding: '17px' }}>far below</p>
+          <p id="near" style={{ padding: '17px' }}>in view</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const [far, near] = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
+      expect(far.dataset.repeat).toBe('true'); // the one off-screen is the quiet dot
+      expect(near.dataset.repeat).toBe('false'); // the visible one carries the number
+    });
+
     it('numbers a finding once; its other members are quiet dots until it is active', async () => {
       const rect = withLayout();
       const container = await render(list);

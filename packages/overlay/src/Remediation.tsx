@@ -308,13 +308,16 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     badgePositions[i] = clampBadge({ x: p.x - o.left, y: p.y - o.top }, badgeWidth(String(m.n)), bounds, EDGE);
   });
   // A finding on many elements shows its number once; the other members are quiet dots.
-  const numbered = new Set<string>();
-  const repeat = members.map((m, i) => {
-    if (!badgePositions[i]) return false;
-    if (numbered.has(m.group.key)) return true;
-    numbered.add(m.group.key);
-    return false;
+  // The numbered one is the first member that is on screen (else the first with a number at all), so
+  // scrolling a long list never leaves the visible members as dots while the number sits off-screen.
+  const onScreen = (i: number) => !limits.viewport || (visible[i] !== null && intersect(visible[i]!, limits.viewport) !== null);
+  const numberedAt = new Map<string, number>();
+  members.forEach((m, i) => {
+    if (!badgePositions[i]) return;
+    const current = numberedAt.get(m.group.key);
+    if (current === undefined || (!onScreen(current) && onScreen(i))) numberedAt.set(m.group.key, i);
   });
+  const repeat = members.map((m, i) => !!badgePositions[i] && numberedAt.get(m.group.key) !== i);
   const status = groups.length === 0 ? 'clean' : 'drift';
 
   const renderBadge = ({ drift, group, n }: (typeof members)[number], i: number) => {
