@@ -330,6 +330,30 @@ describe('<Remediation />', () => {
       expect(badge().style.top).not.toBe(before);
     });
 
+    it('moves a number when the page is resized by something that is not a DOM change (an image loading)', async () => {
+      let notify: () => void = () => {};
+      vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { notify = cb; } observe() {} disconnect() {} });
+      let shift = 0;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const top = this.classList.contains('rem-layer') ? 0 : 10 + shift;
+        return { x: 10, y: top, left: 10, top, right: 110, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      try {
+        await render(
+          <>
+            <p style={{ padding: '17px' }}>one</p>
+            <Remediation tokens={tokens} />
+          </>
+        );
+        const before = document.querySelector<HTMLElement>('.rem-badge')!.style.top;
+        shift = 300;
+        await act(async () => { notify(); await new Promise((r) => setTimeout(r, 50)); });
+        expect(document.querySelector<HTMLElement>('.rem-badge')!.style.top).not.toBe(before);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('lives in the document layer (so the browser scrolls it with the page), outside the app tree and not scanned', async () => {
       const rect = withLayout();
       const container = await render(

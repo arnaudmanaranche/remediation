@@ -157,11 +157,16 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     window.addEventListener('resize', schedule);
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, { passive: true, capture: true });
+    // Images, fonts and lazy content change the page's size without any style/class change.
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reposition);
+    resize?.observe(document.body);
+    resize?.observe(document.documentElement);
 
     return () => {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
       observer.disconnect();
+      resize?.disconnect();
       dark?.removeEventListener?.('change', schedule);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('resize', reposition);
