@@ -8,7 +8,7 @@ Exit code 1 on `error`-severity violations for CI.
 pnpm monorepo (`pnpm@11.1.2`), workspace = `packages/*`:
 - `packages/cli` — the published npm package `remediation` (the product).
 - `packages/overlay` — npm package `remediation-overlay`: dev-only React overlay that
-  will show token drift in the running app (feed: `remediation live --serve`). Scaffold only so far, private, unreleased.
+  shows token drift in the running app (tokens come from a prop; a feed from `remediation live --serve` is planned). Private, unreleased.
 - `packages/website` — marketing/docs SPA, not published.
 
 ## Knowledge base (read before diving in)

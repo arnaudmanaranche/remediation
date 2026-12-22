@@ -1,7 +1,7 @@
 # Release process
 
 `packages/cli` (npm `remediation`) is the released package. `packages/overlay` (npm
-`remediation-overlay`) is a **scaffold that is not released yet**: it is `private: true`.
+`remediation-overlay`) is **not released yet**: it is `private: true`.
 Both are release-please components with their own release PR
 (`separate-pull-requests: true`). The website is not published to a registry.
 
