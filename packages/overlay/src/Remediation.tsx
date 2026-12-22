@@ -291,20 +291,22 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   // A sticky/fixed element that is not in the window (a footer further down the page, a bar scrolled
   // away) has nothing on screen to point at; its number would only pile up at the window's edge.
   const inWindow = (i: number) => !pinned[i] || !limits.viewport || (visible[i] !== null && intersect(visible[i]!, limits.viewport) !== null);
-  for (const wantPinned of [false, true]) {
-    const idx = members.map((_, i) => i).filter((i) => !!pinned[i] === wantPinned);
-    const placed = placeBadges(
-      idx.map((i) => (elements[i].isConnected && visible[i] && !covered[i] && inWindow(i) ? toLayer(visible[i]!, originOf(i)) : null)),
-      idx.map((i) => badgeWidth(String(members[i].n)))
-    );
-    // What the layer can show: the page for the document layer, the window for the viewport layer.
-    const limit = measuring ? (wantPinned ? limits.viewport : limits.page) : null;
-    const bounds = limit && toLayer(limit, wantPinned ? VIEWPORT_ORIGIN : origin);
-    idx.forEach((i, k) => {
-      const p = placed[k];
-      badgePositions[i] = p && clampBadge(p, badgeWidth(String(members[i].n)), bounds, EDGE);
-    });
-  }
+  // Both layers are placed in one pass, in window coordinates, so a number for an element near a sticky
+  // bar cannot land on the bar's own number (the layers are otherwise separate and would not see each other).
+  const placed = placeBadges(
+    members.map((_, i) => (elements[i].isConnected && visible[i] && !covered[i] && inWindow(i) ? visible[i]! : null)),
+    members.map((m) => badgeWidth(String(m.n)))
+  );
+  members.forEach((m, i) => {
+    const p = placed[i];
+    if (!p) return;
+    // Back into the layer's own coordinates, and kept inside what that layer can show: the page for the
+    // document layer, the window for the viewport layer.
+    const o = originOf(i);
+    const limit = pinned[i] ? limits.viewport : limits.page;
+    const bounds = limit && toLayer(limit, o);
+    badgePositions[i] = clampBadge({ x: p.x - o.left, y: p.y - o.top }, badgeWidth(String(m.n)), bounds, EDGE);
+  });
   // A finding on many elements shows its number once; the other members are quiet dots.
   const numbered = new Set<string>();
   const repeat = members.map((m, i) => {

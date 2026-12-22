@@ -567,7 +567,9 @@ describe('<Remediation />', () => {
       expect(pageBadge).not.toBeNull();
       expect(document.querySelectorAll('.rem-badge')).toHaveLength(2);
       expect(fixedBadge!.style.position).toBe('fixed');
-      expect(pageBadge!.style.left).toBe('2px'); // box at x=0 would put it at -8: kept on screen
+      expect(fixedBadge!.style.left).toBe('2px'); // box at x=0 would put it at -8: kept on screen
+      expect(fixedBadge!.style.top).toBe('2px');
+      expect(pageBadge!.style.left).toBe('12px'); // same corner: slid past the fixed one's number, not drawn over it
       expect(pageBadge!.style.top).toBe('2px');
       rect.mockRestore();
     });
@@ -585,6 +587,25 @@ describe('<Remediation />', () => {
         </>
       );
       expect(document.querySelectorAll('.rem-pinlayer .rem-badge')).toHaveLength(1); // the bar, not the footer
+    });
+
+    it('keeps a page number off the number of a sticky bar next to it (the two layers are placed together)', async () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const own = this.classList.contains('rem-layer'); // the layer sits at the origin; every flagged element has the same corner
+        const [left, top] = own ? [0, 0] : [100, 50];
+        return { x: left, y: top, left, top, right: left + 100, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      await render(
+        <>
+          <div style={{ position: 'sticky', top: 0, paddingLeft: '17px' }}>bar</div>
+          <p style={{ paddingLeft: '19px' }}>content</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const [pinned, page] = ['.rem-pinlayer .rem-badge', '.rem-layer .rem-badge'].map((s) => document.querySelector<HTMLElement>(s)!);
+      const at = (b: HTMLElement) => ({ x: parseFloat(b.style.left), y: parseFloat(b.style.top) });
+      const [a, b] = [at(pinned), at(page)];
+      expect(Math.abs(a.x - b.x) >= 18 || Math.abs(a.y - b.y) >= 18).toBe(true); // not on top of each other
     });
 
     it('keeps a number for an element in the far corner inside the window, not just off the top-left', async () => {
