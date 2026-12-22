@@ -125,15 +125,15 @@ describe('<Remediation />', () => {
     const container = await render(<p>text</p>);
     const overlay = await render(<Remediation tokens={tokens} />);
     const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text()).toContain('no drift');
+    expect(text()).toContain('No drift');
     const style = document.createElement('style');
     document.head.appendChild(style);
     try {
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).toContain('no drift');
+      expect(text()).toContain('No drift');
       style.textContent = 'p { padding-left: 17px }'; // rewritten in place
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
       expect(container.querySelector('p')).not.toBeNull();
     } finally {
       style.remove(); // even when an assertion fails: the sheet must not reach the next test
@@ -150,10 +150,10 @@ describe('<Remediation />', () => {
     document.head.appendChild(style);
     try {
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).toContain('no drift'); // a print-only sheet does not apply to the screen
+      expect(text()).toContain('No drift'); // a print-only sheet does not apply to the screen
       style.media = 'all';
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
     } finally {
       style.remove();
     }
@@ -168,10 +168,10 @@ describe('<Remediation />', () => {
     document.head.appendChild(style);
     try {
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).toContain('no drift');
+      expect(text()).toContain('No drift');
       document.body.setAttribute('data-theme', 'loud');
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
     } finally {
       document.body.removeAttribute('data-theme');
       style.remove();
