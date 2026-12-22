@@ -6,7 +6,8 @@
  * >=28px primary controls (>=24px inline), visible focus rings, and no motion under Reduce Motion.
  *
  * It lives in a <style> (not inline styles) because dark mode, contrast, transparency, hover
- * and :focus-visible cannot be expressed inline. Everything is scoped under `.rem-root`.
+ * and :focus-visible cannot be expressed inline. Everything is scoped under `.rem-root`, only on elements that also carry
+ * the overlay's data attribute (`:where`, so no extra specificity): a host element that happens to use the class is left alone.
  */
 const LIGHT = `
   color-scheme: light;
@@ -40,12 +41,14 @@ const DARK = `
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 `;
 
-export const OVERLAY_CSS = `
-.rem-root { ${LIGHT} }
-@media (prefers-color-scheme: dark) { .rem-root[data-appearance="auto"] { ${DARK} } }
-.rem-root[data-appearance="dark"] { ${DARK} }
+const ROOT = '.rem-root:where([data-remediation-overlay])';
 
-.rem-root {
+export const OVERLAY_CSS = `
+${ROOT} { ${LIGHT} }
+@media (prefers-color-scheme: dark) { ${ROOT}[data-appearance="auto"] { ${DARK} } }
+${ROOT}[data-appearance="dark"] { ${DARK} }
+
+${ROOT} {
   --panel-bg: var(--bg);
   --line: var(--sep);
   --muted: var(--label2);
@@ -54,19 +57,19 @@ export const OVERLAY_CSS = `
   color: var(--label); text-align: left; -webkit-font-smoothing: antialiased;
 }
 @media (prefers-contrast: more) {
-  .rem-root { --panel-bg: var(--bg-solid); --line: var(--label); --muted: var(--label); }
+  ${ROOT} { --panel-bg: var(--bg-solid); --line: var(--label); --muted: var(--label); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .rem-root { --panel-bg: var(--bg-solid); }
-  .rem-root .rem-panel, .rem-root .rem-pill { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  ${ROOT} { --panel-bg: var(--bg-solid); }
+  ${ROOT} .rem-panel, ${ROOT} .rem-pill { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
-.rem-root *, .rem-root *::before, .rem-root *::after { box-sizing: border-box; }
+${ROOT} *, ${ROOT} *::before, ${ROOT} *::after { box-sizing: border-box; }
 /* Neutralise host-page styles on the elements we use. :where() keeps this at zero specificity so our own classes win. */
-:where(.rem-root) button { all: unset; box-sizing: border-box; cursor: default; }
-:where(.rem-root) :is(h2, p, ol, ul, li, label) { all: unset; display: block; box-sizing: border-box; }
-.rem-root :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
-.rem-root svg { display: block; flex: none; }
+:where(.rem-root[data-remediation-overlay]) button { all: unset; box-sizing: border-box; cursor: default; }
+:where(.rem-root[data-remediation-overlay]) :is(h2, p, ol, ul, li, label) { all: unset; display: block; box-sizing: border-box; }
+${ROOT} :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
+${ROOT} svg { display: block; flex: none; }
 .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Outlines drawn over the page */

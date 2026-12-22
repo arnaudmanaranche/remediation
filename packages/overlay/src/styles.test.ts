@@ -26,4 +26,11 @@ describe('overlay palette', () => {
     const badgeSize = Number(/\.rem-badge \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
     expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
   });
+
+  it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {
+    const roots = OVERLAY_CSS.match(/\.rem-root(?![\w-])/g) ?? [];
+    expect(roots.length).toBeGreaterThan(0);
+    const scoped = OVERLAY_CSS.match(/\.rem-root(?::where\(|)\[data-remediation-overlay\]/g) ?? [];
+    expect(scoped).toHaveLength(roots.length); // every use is tied to the attribute
+  });
 });
