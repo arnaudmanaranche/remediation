@@ -76,7 +76,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false }: RemediationProps):
     // <html> is scanned too (page background, base text colour), but sits outside <body>.
     observer.observe(document.documentElement, { attributes: true, attributeFilter });
     // Stylesheets live in <head>: a <style> added, removed or rewritten (dev servers hot-swap CSS this way).
-    observer.observe(document.head, { subtree: true, childList: true, characterData: true });
+    // (and which of them applies: a `<link>`'s href, or a sheet's media/disabled state, switching).
+    observer.observe(document.head, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['href', 'media', 'disabled'] });
     // A system light/dark switch changes computed colours without touching the DOM.
     const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
     dark?.addEventListener?.('change', schedule);

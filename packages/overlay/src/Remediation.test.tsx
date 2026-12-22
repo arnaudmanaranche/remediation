@@ -135,6 +135,25 @@ describe('<Remediation />', () => {
     style.remove();
   });
 
+  it('rescans when the media of a stylesheet changes, which switches whether it applies', async () => {
+    await render(<p>text</p>);
+    const overlay = await render(<Remediation tokens={tokens} />);
+    const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
+    const style = document.createElement('style');
+    style.media = 'print';
+    style.textContent = 'p { padding-left: 17px }';
+    document.head.appendChild(style);
+    try {
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).toContain('no drift'); // a print-only sheet does not apply to the screen
+      style.media = 'all';
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+    } finally {
+      style.remove();
+    }
+  });
+
   it('rescans when a theme attribute switches the styles', async () => {
     await render(<p>text</p>);
     const overlay = await render(<Remediation tokens={tokens} />);
