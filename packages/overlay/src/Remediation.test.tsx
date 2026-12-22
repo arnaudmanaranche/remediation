@@ -310,6 +310,26 @@ describe('<Remediation />', () => {
       expect(badge2.dataset.active).toBe('false');
     });
 
+    it('moves a number when the page shifts under it without changing the findings', async () => {
+      let shift = 0; // the layer's own origin stays put; the page content moves
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const top = this.classList.contains('rem-layer') ? 0 : 10 + shift;
+        return { x: 10, y: top, left: 10, top, right: 110, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      await render(
+        <>
+          <p style={{ padding: '17px' }}>one</p>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      const badge = () => document.querySelector<HTMLElement>('.rem-badge')!;
+      const before = badge().style.top;
+      shift = 300;
+      await act(async () => { document.body.appendChild(document.createElement('i')); }); // content inserted above: same drift, new position
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(badge().style.top).not.toBe(before);
+    });
+
     it('lives in the document layer (so the browser scrolls it with the page), outside the app tree and not scanned', async () => {
       const rect = withLayout();
       const container = await render(

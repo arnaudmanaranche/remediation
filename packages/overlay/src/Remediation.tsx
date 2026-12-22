@@ -114,6 +114,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     if (sig !== signature.current) {
       signature.current = sig;
       setDrifts(next);
+    } else {
+      setFrame((n) => n + 1); // same findings, but the page may have moved under them: re-measure the numbers
     }
   }, [tokens]);
 
