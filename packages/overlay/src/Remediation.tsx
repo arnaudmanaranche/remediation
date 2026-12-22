@@ -349,21 +349,37 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
             }}
           />
         )}
-        <button
-          type="button"
-          className="rem-badge"
-          data-active={isActive}
-          data-repeat={repeat[i]}
-          tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
-          aria-hidden={repeat[i] ? true : undefined} // only the numbered member is announced; the quiet dots are mouse-only duplicates
-          style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
-          aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
-          onMouseEnter={() => setActive({ key: group.key })}
-          onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
-          onClick={() => select(group)}
-        >
-          {n}
-        </button>
+        {repeat[i] ? (
+          // A quiet dot is a mouse-only duplicate of the numbered member: decorative and not focusable,
+          // so a screen reader (and focus) meets one control per finding, not one per element.
+          <span
+            className="rem-badge"
+            aria-hidden="true"
+            data-active={isActive}
+            data-repeat
+            style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
+            onMouseEnter={() => setActive({ key: group.key })}
+            onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)}
+            onClick={() => select(group)}
+          >
+            {n}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="rem-badge"
+            data-active={isActive}
+            data-repeat={false}
+            tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+            style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
+            aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
+            onMouseEnter={() => setActive({ key: group.key })}
+            onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
+            onClick={() => select(group)}
+          >
+            {n}
+          </button>
+        )}
       </Fragment>
     );
   };

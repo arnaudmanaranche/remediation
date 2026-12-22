@@ -591,8 +591,10 @@ describe('<Remediation />', () => {
       const container = await render(list);
       const badges = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
       expect(badges.map((b) => b.dataset.repeat)).toEqual(['false', 'true', 'true', 'false']);
-      // screen readers get one control per finding, not one per element
+      // one control per finding, not one per element: a dot is decorative and not a button, so it is neither announced nor focusable
+      expect(badges.map((b) => b.tagName)).toEqual(['BUTTON', 'SPAN', 'SPAN', 'BUTTON']);
       expect(badges.map((b) => b.getAttribute('aria-hidden'))).toEqual([null, 'true', 'true', null]);
+      expect(badges.map((b) => b.hasAttribute('tabindex'))).toEqual([true, false, false, true]);
 
       await mouse(container.querySelector('.rem-row')!, 'mouseover'); // active: every member shows the number (CSS keys off data-active)
       expect(badges.slice(0, 3).map((b) => b.dataset.active)).toEqual(['true', 'true', 'true']);
