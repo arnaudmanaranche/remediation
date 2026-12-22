@@ -10,6 +10,10 @@ commit still opens an overlay release PR. `publish.yml` skips a private overlay 
 warning, but remove `private` in the PR that makes the overlay publishable (and extend
 `NPM_TOKEN`, below) before merging its release PR.
 
+**Pre-1.0 versioning:** the overlay is at `0.0.0` and the config sets `bump-minor-pre-major`
+(release-please has no `pre-major` option; it was ignored and proposed `1.0.0`), so a `feat`
+bumps `0.x` to the next minor (first release `0.1.0`) and a breaking change stays below 1.0.
+
 Tags are `<package>-v<version>` (`remediation-v1.3.0`, `remediation-overlay-v0.1.0`).
 `publish.yml` picks the package to publish from the release tag; `workflow_dispatch`
 publishes the CLI. `NPM_TOKEN` must be allowed to publish **each** package name — a
