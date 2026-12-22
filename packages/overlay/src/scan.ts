@@ -94,14 +94,13 @@ function checkColor(property: string, value: string, entries: ColorToken[]): Iss
 function checkLength(property: string, value: string, tokens: Record<string, number>): Issue | null {
   const amount = px(value);
   if (amount === null || amount === 0) return null; // 0 and non-px (auto, %, normal) are not tokens
-  // A negative margin is the token's size pulled the other way: match on the size, keep the sign.
-  const sign = amount < 0 ? -1 : 1;
-  const size = Math.abs(amount);
-  if (Object.values(tokens).some((t) => Math.abs(t - size) < 0.01)) return null;
+  // A negative margin is a token's size pulled the other way: a positive token also stands for its
+  // negative (a token that is itself negative is taken as written).
+  const candidates = amount < 0 ? Object.fromEntries(Object.entries(tokens).map(([name, t]) => [name, t < 0 ? t : -t])) : tokens;
+  if (Object.values(candidates).some((t) => Math.abs(t - amount) < 0.01)) return null;
   if (Object.keys(tokens).length === 0) return null; // no tokens of this kind: nothing to say
 
-  const best = nearestLength(size, tokens);
-  const nearest = best && { name: best.name, value: `${sign * parseFloat(best.value)}px` };
+  const nearest = nearestLength(amount, candidates);
   return {
     property,
     value: `${amount}px`,

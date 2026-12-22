@@ -72,6 +72,14 @@ describe('scanElement', () => {
     expect(issues(mount(`<div style="margin-top:-8px">x</div>`).firstElementChild!)).toEqual([]); // exactly a token, pulled the other way
   });
 
+  it('takes a negative token as written, and still mirrors the positive ones', () => {
+    const signed = tokensFromConfig({ '-4px': 'spacing.pull', '8px': 'spacing.sm' });
+    const scan = (style: string) => scanElement(mount(`<div style="${style}">x</div>`).firstElementChild!, signed, window, ua);
+    expect(scan('margin-top:-4px')).toEqual([]); // exactly the negative token (not "mirrored" to +4)
+    expect(scan('margin-top:-8px')).toEqual([]); // the positive token pulled the other way
+    expect(scan('margin-top:-7px')).toEqual([{ property: 'margin-top', value: '-7px', nearest: { name: 'spacing.sm', value: '-8px' }, nearMiss: true }]);
+  });
+
   it('ignores zero, auto, transparent and unrelated values', () => {
     const host = mount(`<div style="padding:0;margin-top:auto;background-color:transparent">x</div>`);
     expect(issues(host.firstElementChild!)).toEqual([]);
