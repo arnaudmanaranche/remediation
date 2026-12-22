@@ -306,6 +306,26 @@ describe('<Remediation />', () => {
       expect(spy).not.toHaveBeenCalled();
     });
 
+    it('ends the preview when the panel closes under the pointer (the row never gets a mouseleave)', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const button = container.querySelector<HTMLElement>('#b')!;
+      const before = button.getAttribute('style');
+      const row = container.querySelector('.rem-row')!;
+
+      await hover(row);
+      expect(button.style.getPropertyValue('padding-left')).toBe('16px');
+      await act(async () => {
+        row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+      expect(container.querySelector('.rem-panel')).toBeNull();
+      expect(button.getAttribute('style')).toBe(before); // restored, not left rewritten
+    });
+
     describe('hover and focus together', () => {
       const setup = async () => {
         const container = await render(

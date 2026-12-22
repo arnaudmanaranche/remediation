@@ -67,6 +67,14 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const [hoverPreview, setHoverPreview] = useState<Preview>(null);
   const [focusPreview, setFocusPreview] = useState<Preview>(null);
   const preview = hoverPreview ?? focusPreview;
+  // A row that unmounts with the panel never gets its mouseleave/blur: without this, closing the panel
+  // (Escape, the close button) while hovering a row would leave the preview applied to the page.
+  useEffect(() => {
+    if (open) return;
+    setHoverPreview(null);
+    setFocusPreview(null);
+    setActive(null);
+  }, [open]);
   const [, setFrame] = useState(0); // bumped on scroll/resize so outlines follow their elements
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
