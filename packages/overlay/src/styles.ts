@@ -61,9 +61,10 @@ ${ROOT} {
 }
 
 ${ROOT} *, ${ROOT} *::before, ${ROOT} *::after { box-sizing: border-box; }
-/* Neutralise host-page styles on the elements we use. :where() keeps this at zero specificity so our own classes win. */
-:where(.rem-root[data-remediation-overlay]) button { all: unset; box-sizing: border-box; cursor: default; }
-:where(.rem-root[data-remediation-overlay]) :is(h2, p, ol, ul, li, label) { all: unset; display: block; box-sizing: border-box; }
+/* Neutralise host-page styles on the elements we use. Specificity (0,1,1) ties with a host rule like \`.app button\` and wins
+   on order (the overlay's <style> comes last), while our own classes (0,2,0) still beat this reset. */
+${ROOT} button { all: unset; box-sizing: border-box; cursor: default; }
+${ROOT} :is(h2, p, ol, ul, li, label) { all: unset; display: block; box-sizing: border-box; }
 ${ROOT} :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
 ${ROOT} svg { display: block; flex: none; }
 ${ROOT} .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 12px; font-variant-numeric: tabular-nums; }

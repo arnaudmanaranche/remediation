@@ -36,6 +36,12 @@ describe('overlay palette', () => {
     expect(loose).toEqual([]);
   });
 
+  it('resets host styles on buttons and text at a specificity that a plain host class selector cannot undercut', () => {
+    // `:where()` would make the reset specificity 0,0,1, which any `.app button` rule beats.
+    expect(OVERLAY_CSS).not.toMatch(/^:where\([^\n]*all: unset/m);
+    expect(OVERLAY_CSS).toMatch(/\.rem-root:where\(\[data-remediation-overlay\]\) button \{ all: unset/);
+  });
+
   it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {
     const roots = OVERLAY_CSS.match(/\.rem-root(?![\w-])/g) ?? [];
     expect(roots.length).toBeGreaterThan(0);
