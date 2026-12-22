@@ -146,7 +146,7 @@ ${ROOT} .rem-more { margin: 2px 0 0 24px; }
 ${ROOT} .rem-more-toggle { display: block; margin-left: -6px; padding: 2px 6px; min-height: 24px; border-radius: 6px; font-size: 12px; color: var(--muted); }
 ${ROOT} .rem-more-toggle:hover { background: var(--fill); color: var(--label); }
 ${ROOT} .rem-members { margin-top: 2px; }
-${ROOT} .rem-member { margin-left: -6px; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+${ROOT} .rem-member { margin-left: -6px; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 ${ROOT} .rem-member b { font-weight: 500; color: var(--label); }
 ${ROOT} .rem-member:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
 
