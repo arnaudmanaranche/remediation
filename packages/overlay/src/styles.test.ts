@@ -27,6 +27,15 @@ describe('overlay palette', () => {
     expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
   });
 
+  it('scopes every selector to the overlay root, so a host element using one of our class names is left alone', () => {
+    const css = OVERLAY_CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes [\w-]+ \{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+    const selectors: string[] = [];
+    // top-level rule preludes, including those nested one level inside @media
+    for (const m of css.matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)) selectors.push(...m[1].split(/,(?![^(\[]*[)\]])/).map((s) => s.trim()));
+    const loose = selectors.filter((s) => s && !s.includes('data-remediation-overlay'));
+    expect(loose).toEqual([]);
+  });
+
   it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {
     const roots = OVERLAY_CSS.match(/\.rem-root(?![\w-])/g) ?? [];
     expect(roots.length).toBeGreaterThan(0);
