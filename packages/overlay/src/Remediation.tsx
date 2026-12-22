@@ -257,7 +257,9 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const inside = rootRef.current?.contains(document.activeElement);
+      // the page numbers are portalled out of the root, but they are the overlay too
+      const active = document.activeElement;
+      const inside = !!active?.closest(`[${OVERLAY_ATTR}]`);
       setOpen(false);
       if (inside) pillRef.current?.focus();
     };

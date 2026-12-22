@@ -219,6 +219,27 @@ describe('<Remediation />', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('returns focus to the toggle on Escape from a page number too (it lives outside the panel)', async () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
+    });
+    const container = await render(
+      <>
+        <p style={{ padding: '17px' }}>one</p>
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const badge = document.querySelector<HTMLElement>('.rem-badge')!;
+    badge.focus();
+    expect(document.activeElement).toBe(badge);
+    await act(async () => {
+      badge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.querySelector('.rem-panel')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('.rem-pill'));
+    rect.mockRestore();
+  });
+
   it('leaves Escape alone when the host page already handled it', async () => {
     const container = await render(
       <>
