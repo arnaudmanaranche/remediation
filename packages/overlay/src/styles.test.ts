@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { OVERLAY_CSS } from './styles.js';
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const values = (name: string) => [...OVERLAY_CSS.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6})`, 'g'))].map((m) => m[1]);
+
+describe('overlay palette', () => {
+  it('keeps the off state of the switch at 3:1 against the panel in light and dark (WCAG 1.4.11)', () => {
+    const tracks = values('switch-off');
+    const panels = values('bg-solid');
+    expect(tracks.length).toBeGreaterThanOrEqual(2); // light, then dark (twice: auto and forced)
+    expect(panels).toHaveLength(tracks.length);
+    tracks.forEach((track, i) => expect(contrast(track, panels[i])).toBeGreaterThanOrEqual(3));
+  });
+
+  it('draws the focus ring in the opaque accent, at 3:1 against the panel in light and dark (WCAG 1.4.11)', () => {
+    expect(OVERLAY_CSS).toMatch(/:focus-visible \{ outline: 3px solid var\(--accent\);/); // not blended with transparency
+    const accents = values('accent');
+    const panels = values('bg-solid');
+    expect(accents.length).toBeGreaterThanOrEqual(2);
+    accents.forEach((accent, i) => expect(contrast(accent, panels[i]), `theme ${i}`).toBeGreaterThanOrEqual(3));
+  });
+
+  it('gives the 18px page badge a 24px hit area', () => {
+    const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
+    expect(rule).not.toBeNull();
+    const badgeSize = Number(/\.rem-badge \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
+  });
+
+  it('scopes every selector to the overlay root, so a host element using one of our class names is left alone', () => {
+    const css = OVERLAY_CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes [\w-]+ \{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+    const selectors: string[] = [];
+    // top-level rule preludes, including those nested one level inside @media
+    for (const m of css.matchAll(/(?:^|[{};])\s*([^{};@]+?)\s*\{/g)) selectors.push(...m[1].split(/,(?![^(\[]*[)\]])/).map((s) => s.trim()));
+    const loose = selectors.filter((s) => s && !s.includes('data-remediation-overlay'));
+    expect(loose).toEqual([]);
+  });
+
+  it('resets host styles on buttons and text at a specificity that a plain host class selector cannot undercut', () => {
+    // `:where()` would make the reset specificity 0,0,1, which any `.app button` rule beats.
+    expect(OVERLAY_CSS).not.toMatch(/^:where\([^\n]*all: unset/m);
+    expect(OVERLAY_CSS).toMatch(/\.rem-root:where\(\[data-remediation-overlay\]\) button \{ all: unset/);
+  });
+
+  it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {
+    const roots = OVERLAY_CSS.match(/\.rem-root(?![\w-])/g) ?? [];
+    expect(roots.length).toBeGreaterThan(0);
+    const scoped = OVERLAY_CSS.match(/\.rem-root(?::where\(|)\[data-remediation-overlay\]/g) ?? [];
+    expect(scoped).toHaveLength(roots.length); // every use is tied to the attribute
+  });
+});

@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
 import { Remediation } from './Remediation.js';
 import { tokensFromConfig } from './tokens.js';
+import { OVERLAY_CSS } from './styles.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -11,6 +13,7 @@ const mounted: Root[] = [];
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks(); // spies are restored even when an assertion fails before a test's own cleanup
   // Unmount before clearing the DOM so no React root leaks between tests.
   await act(async () => mounted.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
@@ -35,7 +38,8 @@ describe('<Remediation />', () => {
       </>
     );
     const text = container.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text).toContain('4 drifts in 1 element');
+    expect(text).toContain('4 drifts');
+    expect(text).toContain('4 issues in 1 element');
     expect(text).toContain('button.cta');
     expect(text).toContain('padding-left');
     expect(text).toContain('17px');
@@ -54,7 +58,7 @@ describe('<Remediation />', () => {
           <Remediation tokens={tokens} defaultOpen />
         </>
       );
-    const copyButton = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => /cop(y|ied)/.test(b.textContent ?? ''))!;
+    const copyButton = (c: HTMLElement) => c.querySelector<HTMLElement>('.rem-copy')!;
 
     it('confirms a successful copy', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
@@ -62,20 +66,20 @@ describe('<Remediation />', () => {
       const container = await renderDrift();
       await act(async () => copyButton(container).click());
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Fix design-token drift'));
-      expect(copyButton(container).textContent).toBe('copied ✓');
+      expect(copyButton(container).textContent).toBe('Copied');
     });
 
     it('says so when the clipboard refuses the write, instead of an unhandled rejection', async () => {
       setClipboard({ writeText: vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError')) });
       const container = await renderDrift();
       await act(async () => copyButton(container).click());
-      expect(copyButton(container).textContent).toBe('copy failed');
+      expect(copyButton(container).textContent).toBe('Couldn’t copy');
     });
 
     it('says so when there is no clipboard at all (insecure context)', async () => {
       const container = await renderDrift();
       await act(async () => copyButton(container).click());
-      expect(copyButton(container).textContent).toBe('copy failed');
+      expect(copyButton(container).textContent).toBe('Couldn’t copy');
     });
   });
 
@@ -86,7 +90,7 @@ describe('<Remediation />', () => {
         <Remediation tokens={tokens} defaultOpen />
       </>
     );
-    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('no drift');
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('No drift');
   });
 
   it('rescans when the DOM changes', async () => {
@@ -96,7 +100,7 @@ describe('<Remediation />', () => {
         <Remediation tokens={tokens} />
       </>
     );
-    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('no drift');
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('No drift');
 
     const el = document.createElement('div');
     el.style.padding = '17px';
@@ -109,11 +113,11 @@ describe('<Remediation />', () => {
   it('rescans when <html> itself changes, not only <body> and below', async () => {
     const container = await render(<Remediation tokens={tokens} />);
     const text = () => container.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text()).toContain('no drift');
+    expect(text()).toContain('No drift');
     try {
       document.documentElement.style.paddingLeft = '17px';
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
     } finally {
       document.documentElement.removeAttribute('style');
     }
@@ -123,15 +127,15 @@ describe('<Remediation />', () => {
     const container = await render(<p>text</p>);
     const overlay = await render(<Remediation tokens={tokens} />);
     const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
-    expect(text()).toContain('no drift');
+    expect(text()).toContain('No drift');
     const style = document.createElement('style');
     document.head.appendChild(style);
     try {
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).toContain('no drift');
+      expect(text()).toContain('No drift');
       style.textContent = 'p { padding-left: 17px }'; // rewritten in place
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
       expect(container.querySelector('p')).not.toBeNull();
     } finally {
       style.remove(); // even when an assertion fails: the sheet must not reach the next test
@@ -148,10 +152,10 @@ describe('<Remediation />', () => {
     document.head.appendChild(style);
     try {
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).toContain('no drift'); // a print-only sheet does not apply to the screen
+      expect(text()).toContain('No drift'); // a print-only sheet does not apply to the screen
       style.media = 'all';
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
     } finally {
       style.remove();
     }
@@ -166,14 +170,102 @@ describe('<Remediation />', () => {
     document.head.appendChild(style);
     try {
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).toContain('no drift');
+      expect(text()).toContain('No drift');
       document.body.setAttribute('data-theme', 'loud');
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-      expect(text()).not.toContain('no drift');
+      expect(text()).not.toContain('No drift');
     } finally {
       document.body.removeAttribute('data-theme');
       style.remove();
     }
+  });
+
+  it('exposes the toggle state and closes the panel on Escape, returning focus to the toggle', async () => {
+    const container = await render(
+      <>
+        <p style={{ padding: '17px' }}>drift</p>
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const pill = container.querySelector<HTMLButtonElement>('.rem-pill')!;
+    expect(pill.getAttribute('aria-expanded')).toBe('true');
+    expect(pill.getAttribute('aria-controls')).toBe(container.querySelector('.rem-panel')!.id);
+
+    const copy = container.querySelector<HTMLElement>('.rem-copy')!;
+    copy.focus(); // keyboard focus is inside the panel
+    await act(async () => {
+      copy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+    expect(container.querySelector('.rem-panel')).toBeNull();
+    expect(pill.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(pill);
+  });
+
+  it('closes on Escape from a host-page control too, without taking focus from it', async () => {
+    const container = await render(
+      <>
+        <input id="host-input" style={{ padding: '17px' }} />
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const input = container.querySelector<HTMLInputElement>('#host-input')!;
+    input.focus();
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.querySelector('.rem-panel')).toBeNull();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('leaves Escape alone when the host page already handled it', async () => {
+    const container = await render(
+      <>
+        <input id="host-input" style={{ padding: '17px' }} />
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const input = container.querySelector<HTMLInputElement>('#host-input')!;
+    input.addEventListener('keydown', (e) => e.preventDefault()); // e.g. the host's own modal consumed it
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(container.querySelector('.rem-panel')).not.toBeNull();
+  });
+
+  it('keeps the page free of badges until you point at a flagged element, and follows the appearance prop', async () => {
+    // jsdom has no layout (every box is 0x0, which the overlay skips), so give elements a size.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
+    });
+    const container = await render(
+      <>
+        <p id="flagged" style={{ padding: '17px' }}>drift</p>
+        <p id="fine" style={{ padding: '16px' }}>fine</p>
+        <Remediation tokens={tokens} appearance="dark" />
+      </>
+    );
+    expect(container.querySelector('.rem-root')!.getAttribute('data-appearance')).toBe('dark');
+    expect(container.querySelector('.rem-pin')).not.toBeNull(); // outlined...
+    expect(container.querySelector('.rem-badge')).toBeNull(); // ...but no badge yet
+
+    const point = async (selector: string) => {
+      await act(async () => {
+        container.querySelector(selector)!.dispatchEvent(new Event('pointermove', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 50));
+      });
+    };
+    await point('#flagged');
+    expect(container.querySelector('.rem-badge')!.getAttribute('aria-label')).toMatch(/^Drift 1: .*Show details$/);
+
+    await point('#fine');
+    expect(container.querySelector('.rem-badge')).toBeNull();
+  });
+
+  it('ships its stylesheet verbatim when rendered to a string (selectors with quotes stay valid)', () => {
+    const html = renderToStaticMarkup(<Remediation tokens={tokens} />);
+    expect(html).toContain(OVERLAY_CSS);
+    expect(OVERLAY_CSS).toContain('"'); // the CSS really has the characters an escaping renderer would break
   });
 
   it('renders nothing when NODE_ENV is production', async () => {
