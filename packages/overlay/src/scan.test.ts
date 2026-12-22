@@ -358,15 +358,40 @@ describe('groupDrifts', () => {
   it('says "and N more" in places, not in distinct names, in the prompt', () => {
     // Seven names with two elements each: six are listed, one name is hidden, but it stands for two places.
     const members = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((c) =>
-      Array.from({ length: 2 }, () => drift('<li class="a" style="padding-left:17px"></li>', c))
+      // distinct elements per component, so the group is described by component names, not by element labels
+      Array.from({ length: 2 }, () => drift(`<li class="a-${c}" style="padding-left:17px"></li>`, c))
     );
     const [group] = groupDrifts(members);
     expect(group.drifts).toHaveLength(14);
     expect(group.affected).toHaveLength(7);
-    expect(placesBeyond(group, 6)).toBe(2);
+    expect(placesBeyond(group.affected, 6)).toBe(2);
     const prompt = fixPrompt(group);
     expect(prompt).toContain('14 places:');
     expect(prompt).toContain(', and 2 more'); // one hidden name = two places, not "1 more"
     expect(prompt).not.toContain(', and 1 more');
+  });
+
+  it('says how many components the prompt leaves out when it names only the first three', () => {
+    const same = ['A', 'B', 'C', 'D', 'E'].map((c) => drift('<li class="a" style="padding-left:17px"></li>', c));
+    const [group] = groupDrifts(same);
+    expect(fixPrompt(group)).toContain('in `A`, `B`, `C`, and 2 more components');
+    const [four] = groupDrifts(same.slice(0, 4));
+    expect(fixPrompt(four)).toContain('in `A`, `B`, `C`, and 1 more component.');
+    const [three] = groupDrifts(same.slice(0, 3));
+    expect(fixPrompt(three)).not.toContain('more component'); // nothing left out, nothing to say
+  });
+});
+
+describe('groupDrifts with many members', () => {
+  it('counts a large finding quickly and keeps the order: most frequent first, ties in first-seen order', () => {
+    const el = () => document.createElement('i');
+    const issues = [{ property: 'padding-left', value: '17px', nearest: null } as never];
+    const drifts = Array.from({ length: 40000 }, (_, i) => ({ element: el(), label: `li.n${i % 20000}`, component: `C${i % 4}`, issues }) as never);
+    const started = performance.now();
+    const [group] = groupDrifts(drifts);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(group.affected.map((a) => a.name)).toEqual(['C0', 'C1', 'C2', 'C3']); // all 20000, ties: first seen
+    expect(group.labels).toHaveLength(20000);
+    expect(group.labels[0]).toEqual({ name: 'li.n0', count: 2 });
   });
 });

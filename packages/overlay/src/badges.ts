@@ -27,6 +27,17 @@ export function badgeWidth(label: string): number {
   return Math.max(BADGE, Math.ceil(10 + 7.3 * label.length));
 }
 
+/**
+ * Keeps a badge fully inside `bounds` (the layer's visible extent, in the badge's own coordinates), `edge`
+ * px from every side, so one for an element at the far right or bottom is not cut off. Without bounds
+ * (no layout, e.g. jsdom) only the left/top sides, which can go negative, are held.
+ */
+export function clampBadge(pos: Position, width: number, bounds: Box | null, edge: number): Position {
+  const maxX = bounds ? Math.max(edge, bounds.left + bounds.width - width - edge) : Infinity;
+  const maxY = bounds ? Math.max(edge, bounds.top + bounds.height - BADGE - edge) : Infinity;
+  return { x: Math.min(Math.max(pos.x, edge), maxX), y: Math.min(Math.max(pos.y, edge), maxY) };
+}
+
 interface Placed extends Position {
   w: number;
 }

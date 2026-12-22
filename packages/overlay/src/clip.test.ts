@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { visibleBoxes } from './clip.js';
+import { visibleBoxes, pinnedFlags, occludedFlags } from './clip.js';
 
 // jsdom has no layout, so give elements their geometry by hand.
 function place(el: Element, box: { left: number; top: number; width: number; height: number }, client?: { w: number; h: number }) {
@@ -227,5 +227,132 @@ describe('visibleBoxes', () => {
       document.body.innerHTML = '';
       expect(visibleBoxes([at({ left: 950, top: 10, width: 100, height: 40 }, 'position:fixed')])[0]).toEqual({ left: 950, top: 10, width: 50, height: 40 });
     });
+  });
+});
+
+describe('pinnedFlags', () => {
+  it('flags fixed and sticky elements and anything inside them, not ordinary ones', () => {
+    const host = mount(`
+      <div id="plain"><i id="a"></i></div>
+      <header id="bar" style="position:sticky"><i id="b"></i></header>
+      <div id="toast" style="position:fixed"></div>
+      <div style="position:relative"><i id="c"></i></div>`);
+    const q = (s: string) => host.querySelector(s)!;
+    expect(pinnedFlags([q('#a'), q('#b'), q('#bar'), q('#toast'), q('#c')])).toEqual([false, true, true, true, false]);
+  });
+});
+
+describe('occludedFlags', () => {
+  const box = { left: 10, top: 10, width: 20, height: 20 };
+  const ignore = '[data-remediation-overlay]';
+  afterEach(() => {
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+  });
+  const stackAt = (stack: Element[]) => {
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => stack;
+  };
+
+  it('is covered by an unrelated element on top (modal backdrop), not by itself, a descendant or an ancestor', () => {
+    const host = mount('<section id="a"><b id="child"></b></section><div id="backdrop"></div>');
+    const [a, child, backdrop] = ['#a', '#child', '#backdrop'].map((s) => host.querySelector(s)!);
+
+    stackAt([backdrop, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([true]);
+    stackAt([a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+    stackAt([child, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]); // descendant on top
+    stackAt([host, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]); // ancestor on top (e.g. pointer-events: none)
+  });
+
+  it('is not covered by something fully transparent on top, itself or through an ancestor', () => {
+    const host = mount('<p id="a"></p><div id="ghost" style="opacity:0"></div><div id="wrap" style="opacity:0"><i id="inner"></i></div><div id="solid"></div>');
+    const [a, ghost, inner, solid] = ['#a', '#ghost', '#inner', '#solid'].map((s) => host.querySelector(s)!);
+    stackAt([ghost, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+    stackAt([inner, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+    stackAt([ghost, solid, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([true]); // a real cover below the ghost still counts
+  });
+
+  it('is not covered when it peeks out from behind something: any uncovered probe point counts as visible', () => {
+    const host = mount('<p id="a"></p><div id="modal"></div>');
+    const [a, modal] = ['#a', '#modal'].map((s) => host.querySelector(s)!);
+    // the modal covers everything left of x=25; the element spans x 10..110 and is visible past that
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x < 25 ? [modal, a] : [a]);
+    expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([false]); // centre is uncovered
+    // a thin sliver visible only at the far right: centre is covered, the right-hand probes are not
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x < 100 ? [modal, a] : [a]);
+    expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([false]);
+    // covered everywhere: occluded
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [modal, a];
+    expect(occludedFlags([a], [{ left: 10, top: 10, width: 100, height: 30 }], ignore)).toEqual([true]);
+  });
+
+  describe('a visible sliver between the probe points', () => {
+    const rectOf = (el: Element, left: number, top: number, right: number, bottom: number) => {
+      el.getBoundingClientRect = () => ({ x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top, toJSON: () => ({}) }) as DOMRect;
+    };
+    // Element spans x 10..110, so the probes fall at x = 20, 60 and 100; two panels cover it, leaving [gapStart, 62).
+    const setup = (rightPanelLeft: number) => {
+      const host = mount('<p id="a"></p><div id="left"></div><div id="right"></div>');
+      const [a, left, right] = ['#a', '#left', '#right'].map((s) => host.querySelector(s)!);
+      rectOf(left, 0, 0, 61, 200);
+      rectOf(right, rightPanelLeft, 0, 300, 200);
+      (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x) => (x <= 61 ? [left, a] : [right, a]);
+      return a;
+    };
+    const wide = [{ left: 10, top: 10, width: 100, height: 30 }];
+
+    it('is still visible: the covers\' rectangles leave a gap no probe landed in', () => {
+      expect(occludedFlags([setup(65)], wide, ignore)).toEqual([false]); // x 61..65 shows through
+    });
+
+    it('is occluded when the covers meet, however many panels it takes', () => {
+      expect(occludedFlags([setup(61)], wide, ignore)).toEqual([true]);
+    });
+
+    it('relies on the probes alone when a cover\'s rect does not contain the probe it was found at (e.g. a pseudo-element backdrop)', () => {
+      const host = mount('<p id="a"></p><div id="modal"></div>');
+      const [a, modal] = ['#a', '#modal'].map((s) => host.querySelector(s)!);
+      rectOf(modal, 500, 500, 510, 510); // the painted backdrop is not where the element's own box is
+      (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = () => [modal, a];
+      expect(occludedFlags([a], wide, ignore)).toEqual([true]);
+    });
+  });
+
+  it('ignores the overlay’s own elements when looking for what is on top', () => {
+    const host = mount('<p id="a"></p><div id="ours" data-remediation-overlay=""></div>');
+    const [a, ours] = ['#a', '#ours'].map((s) => host.querySelector(s)!);
+    stackAt([ours, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+  });
+
+  it('tests the on-screen part of an element that straddles the viewport edge', () => {
+    const host = mount('<p id="a"></p><div id="other"></div>');
+    const [a, other] = ['#a', '#other'].map((s) => host.querySelector(s)!);
+    const probed: [number, number][] = [];
+    (document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint = (x, y) => {
+      probed.push([x, y]);
+      return [other, a];
+    };
+    // 100px tall box whose top 60px is above the viewport: only its bottom 40px is on screen
+    expect(occludedFlags([a], [{ left: 10, top: -60, width: 20, height: 100 }], ignore)).toEqual([true]);
+    expect(probed[0]).toEqual([20, 20]); // centre of the on-screen part (y 0..40), tried first
+    expect(probed.length).toBe(9); // covered at the centre, so the rest of the 3x3 grid follows
+    expect(probed.every(([x, y]) => x >= 10 && x <= 30 && y >= 0 && y <= 40)).toBe(true); // never off-screen
+  });
+
+  it('cannot tell for an element entirely off-screen, for no box, or without elementsFromPoint', () => {
+    const host = mount('<p id="a"></p><div id="other"></div>');
+    const [a, other] = ['#a', '#other'].map((s) => host.querySelector(s)!);
+    stackAt([other]);
+    expect(occludedFlags([a], [{ left: -500, top: 10, width: 20, height: 20 }], ignore)).toEqual([false]);
+    expect(occludedFlags([a], [{ left: 10, top: 5000, width: 20, height: 20 }], ignore)).toEqual([false]);
+    expect(occludedFlags([a], [null], ignore)).toEqual([false]);
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placeBadges, badgeWidth, BADGE, type Box } from './badges.js';
+import { placeBadges, badgeWidth, clampBadge, BADGE, type Box } from './badges.js';
 
 const box = (left: number, top: number, width = 100, height = 30) => ({ left, top, width, height });
 
@@ -104,5 +104,28 @@ describe('placeBadges at scale', () => {
     const placed = placeBadges(boxes).map((p) => p!);
     expect(performance.now() - started).toBeLessThan(1500);
     expect(new Set(placed.map((p) => `${p.x},${p.y}`)).size).toBe(3000); // and none shares a spot
+  });
+});
+
+describe('clampBadge', () => {
+  const bounds = { left: 0, top: 0, width: 1000, height: 600 };
+
+  it('holds a badge edge px from every side, so none is cut off', () => {
+    expect(clampBadge({ x: -8, y: -8 }, 18, bounds, 2)).toEqual({ x: 2, y: 2 });
+    expect(clampBadge({ x: 995, y: 300 }, 18, bounds, 2)).toEqual({ x: 980, y: 300 }); // 1000 - 18 - 2
+    expect(clampBadge({ x: 400, y: 599 }, 18, bounds, 2)).toEqual({ x: 400, y: 580 }); // 600 - 18 - 2
+  });
+
+  it('uses the badge’s real width on the right edge', () => {
+    expect(clampBadge({ x: 995, y: 10 }, badgeWidth('123'), bounds, 2).x).toBe(1000 - badgeWidth('123') - 2);
+  });
+
+  it('leaves a badge that already fits alone, and only holds left/top without bounds', () => {
+    expect(clampBadge({ x: 50, y: 60 }, 18, bounds, 2)).toEqual({ x: 50, y: 60 });
+    expect(clampBadge({ x: -8, y: 5000 }, 18, null, 2)).toEqual({ x: 2, y: 5000 });
+  });
+
+  it('copes with a layer smaller than a badge', () => {
+    expect(clampBadge({ x: 30, y: 30 }, 18, { left: 0, top: 0, width: 10, height: 10 }, 2)).toEqual({ x: 2, y: 2 });
   });
 });
