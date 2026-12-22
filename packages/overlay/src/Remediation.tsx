@@ -355,6 +355,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
           data-active={isActive}
           data-repeat={repeat[i]}
           tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+          aria-hidden={repeat[i] ? true : undefined} // only the numbered member is announced; the quiet dots are mouse-only duplicates
           style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
           aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
           onMouseEnter={() => setActive({ key: group.key })}

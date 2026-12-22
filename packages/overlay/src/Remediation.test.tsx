@@ -591,6 +591,8 @@ describe('<Remediation />', () => {
       const container = await render(list);
       const badges = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
       expect(badges.map((b) => b.dataset.repeat)).toEqual(['false', 'true', 'true', 'false']);
+      // screen readers get one control per finding, not one per element
+      expect(badges.map((b) => b.getAttribute('aria-hidden'))).toEqual([null, 'true', 'true', null]);
 
       await mouse(container.querySelector('.rem-row')!, 'mouseover'); // active: every member shows the number (CSS keys off data-active)
       expect(badges.slice(0, 3).map((b) => b.dataset.active)).toEqual(['true', 'true', 'true']);
