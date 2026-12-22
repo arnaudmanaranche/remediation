@@ -301,7 +301,8 @@ describe('<Remediation />', () => {
       const [badge1, badge2] = Array.from(document.querySelectorAll<HTMLElement>('.rem-badge'));
       const [row1] = Array.from(container.querySelectorAll('.rem-row'));
 
-      await act(async () => { row1.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+      await act(async () => { row1.querySelector<HTMLElement>('.rem-copy')!.focus(); }); // the row's real focusable control
+      expect(document.activeElement).toBe(row1.querySelector('.rem-copy'));
       expect(badge1.dataset.active).toBe('true');
       await mouse(badge2, 'mouseover');
       expect(badge1.dataset.active).toBe('false'); // the pointer's target takes over while it is on it
