@@ -126,13 +126,16 @@ describe('<Remediation />', () => {
     expect(text()).toContain('no drift');
     const style = document.createElement('style');
     document.head.appendChild(style);
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-    expect(text()).toContain('no drift');
-    style.textContent = 'p { padding-left: 17px }'; // rewritten in place
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-    expect(text()).not.toContain('no drift');
-    expect(container.querySelector('p')).not.toBeNull();
-    style.remove();
+    try {
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).toContain('no drift');
+      style.textContent = 'p { padding-left: 17px }'; // rewritten in place
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+      expect(container.querySelector('p')).not.toBeNull();
+    } finally {
+      style.remove(); // even when an assertion fails: the sheet must not reach the next test
+    }
   });
 
   it('rescans when the media of a stylesheet changes, which switches whether it applies', async () => {
@@ -161,14 +164,15 @@ describe('<Remediation />', () => {
     const style = document.createElement('style');
     style.textContent = '[data-theme="loud"] p { padding-left: 17px }';
     document.head.appendChild(style);
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
-    expect(text()).toContain('no drift');
     try {
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).toContain('no drift');
       document.body.setAttribute('data-theme', 'loud');
       await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
       expect(text()).not.toContain('no drift');
     } finally {
       document.body.removeAttribute('data-theme');
+      style.remove();
     }
   });
 
