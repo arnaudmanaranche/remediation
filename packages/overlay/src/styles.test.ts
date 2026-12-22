@@ -25,6 +25,7 @@ describe('overlay palette', () => {
     const accents = values('accent');
     const panels = values('bg-solid');
     expect(accents.length).toBeGreaterThanOrEqual(2);
+    expect(panels).toHaveLength(accents.length); // every theme has both, or the pairs below would not line up
     accents.forEach((accent, i) => expect(contrast(accent, panels[i]), `theme ${i}`).toBeGreaterThanOrEqual(3));
   });
 
