@@ -263,6 +263,22 @@ describe('<Remediation />', () => {
     rect.mockRestore();
   });
 
+  it('still closes on Escape when focus is on a closed sibling overlay (which has no listener)', async () => {
+    const container = await render(
+      <>
+        <Remediation tokens={tokens} defaultOpen />
+        <Remediation tokens={tokens} />
+      </>
+    );
+    const pills = container.querySelectorAll<HTMLElement>('.rem-pill');
+    expect(container.querySelectorAll('.rem-panel')).toHaveLength(1);
+    pills[1].focus(); // the closed one
+    await act(async () => {
+      pills[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.querySelectorAll('.rem-panel')).toHaveLength(0);
+  });
+
   it('leaves Escape alone when the host page already handled it', async () => {
     const container = await render(
       <>
