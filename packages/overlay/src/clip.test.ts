@@ -106,6 +106,17 @@ describe('visibleBoxes', () => {
     expect(visibleBoxes([x])[0]).toEqual({ left: 5, top: 5, width: 10, height: 10 });
   });
 
+  it('gives no box to something fully transparent, itself or through an ancestor, but keeps a partly transparent one', () => {
+    const host = mount(`
+      <div id="gone" style="opacity:0"><i id="inside"></i></div>
+      <div id="faded" style="opacity:0.4"><i id="shown"></i></div>
+      <div id="own"></div>`);
+    host.querySelector<HTMLElement>('#own')!.style.opacity = '0';
+    const [inside, shown, own] = ['#inside', '#shown', '#own'].map((s) => host.querySelector(s)!);
+    for (const el of [inside, shown, own]) place(el, { left: 0, top: 0, width: 10, height: 10 });
+    expect(visibleBoxes([inside, shown, own])).toEqual([null, { left: 0, top: 0, width: 10, height: 10 }, null]);
+  });
+
   describe('containing blocks that are not positioned', () => {
     // A scroll box 100x100 at (0,100) wrapping `item`, which is placed well outside it.
     const boxWith = (boxStyle: string, itemStyle: string) => {

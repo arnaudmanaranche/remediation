@@ -10,6 +10,8 @@ interface Info {
    * containment, or a size container.
    */
   boxForming: boolean;
+  /** `opacity: 0` on this element: it and everything inside is invisible. */
+  transparent: boolean;
 }
 
 const NONE = new Set(['', 'none', 'normal', 'auto']);
@@ -66,7 +68,7 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
       const r = el.getBoundingClientRect();
       clip = { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
     }
-    cached = { clip, position: style.position, boxForming: formsContainingBlock(style) };
+    cached = { clip, position: style.position, boxForming: formsContainingBlock(style), transparent: parseFloat(style.opacity) === 0 };
     cache.set(el, cached);
     return cached;
   };
@@ -90,6 +92,8 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
     if (r.width === 0 && r.height === 0) return null;
     // Takes up room but is not painted (`hidden`, or `collapse` outside a table): nothing to point at.
     if (win.getComputedStyle(el).visibility !== 'visible') return null;
+    // Fully transparent (itself or any ancestor, in flow or not): not painted either.
+    for (let p: Element | null = el; p; p = p.parentElement) if (info(p).transparent) return null;
     let box: Box = { left: r.left, top: r.top, width: r.width, height: r.height };
 
     // An out-of-flow element is not clipped by the ancestors between it and its containing block.
