@@ -154,4 +154,9 @@ ${ROOT} .rem-pill[data-status="drift"] .rem-dot { background: var(--mark); }
 }
 @keyframes remediation-overlay-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes remediation-overlay-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* Keep last: it overrides the panel's blur, and equal-specificity rules are decided by order. */
+@media (prefers-reduced-transparency: reduce) {
+  ${ROOT} { --panel-bg: var(--bg-solid); }
+  ${ROOT} .rem-panel, ${ROOT} .rem-pill { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 `;

@@ -50,6 +50,13 @@ describe('overlay palette', () => {
     expect(OVERLAY_CSS).toMatch(/\.rem-root:where\(\[data-remediation-overlay\]\) button \{ all: unset/);
   });
 
+  it('lets reduced transparency switch the panel blur off: its override comes after the rule it overrides', () => {
+    const blur = OVERLAY_CSS.lastIndexOf('backdrop-filter: blur');
+    const off = OVERLAY_CSS.indexOf('backdrop-filter: none');
+    expect(blur).toBeGreaterThan(-1);
+    expect(off).toBeGreaterThan(blur); // equal specificity: the later rule wins
+  });
+
   it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {
     const roots = OVERLAY_CSS.match(/\.rem-root(?![\w-])/g) ?? [];
     expect(roots.length).toBeGreaterThan(0);
