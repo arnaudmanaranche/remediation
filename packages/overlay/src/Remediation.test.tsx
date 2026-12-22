@@ -1,8 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
 import { Remediation } from './Remediation.js';
 import { tokensFromConfig } from './tokens.js';
+import { OVERLAY_CSS } from './styles.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -258,6 +260,12 @@ describe('<Remediation />', () => {
 
     await point('#fine');
     expect(container.querySelector('.rem-badge')).toBeNull();
+  });
+
+  it('ships its stylesheet verbatim when rendered to a string (selectors with quotes stay valid)', () => {
+    const html = renderToStaticMarkup(<Remediation tokens={tokens} />);
+    expect(html).toContain(OVERLAY_CSS);
+    expect(OVERLAY_CSS).toContain('"'); // the CSS really has the characters an escaping renderer would break
   });
 
   it('renders nothing when NODE_ENV is production', async () => {

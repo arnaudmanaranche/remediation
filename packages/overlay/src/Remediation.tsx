@@ -298,7 +298,8 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
           </button>
         </div>
       </div>
-      <style>{OVERLAY_CSS}</style>
+      {/* Raw, not a text child: React 18's server renderer HTML-escapes text in <style> (quotes become &quot;), breaking the attribute selectors until hydration. It is a constant, not user input. */}
+      <style dangerouslySetInnerHTML={{ __html: OVERLAY_CSS }} />
     </>
   );
 }
