@@ -31,7 +31,7 @@ describe('overlay palette', () => {
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();
-    const badgeSize = Number(/\.rem-badge(?:, \.rem-num)? \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const badgeSize = Number(/\.rem-badge(?:, [^{,]*\.rem-num)? \{[^}]*height: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
     expect(badgeSize + 2 * Number(rule![1])).toBeGreaterThanOrEqual(24);
   });
 
