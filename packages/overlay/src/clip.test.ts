@@ -260,6 +260,13 @@ describe('pinnedFlags and fixed containing blocks', () => {
     ]);
   });
 
+  it('does not treat will-change: transform-origin (or another lookalike name) as a containing block', () => {
+    const host = mount(`
+      <div style="will-change:transform-origin"><i id="a" style="position:fixed"></i></div>
+      <div style="will-change:opacity, transform"><i id="b" style="position:fixed"></i></div>`);
+    expect(pinnedFlags(['#a', '#b'].map((s) => host.querySelector(s)!))).toEqual([true, false]);
+  });
+
   it('still pins what is inside a truly fixed bar even when the bar has its own transform', () => {
     const host = mount('<header style="position:fixed;transform:translateZ(0)"><i id="in"></i></header>');
     expect(pinnedFlags([host.querySelector('#in')!])).toEqual([true]);

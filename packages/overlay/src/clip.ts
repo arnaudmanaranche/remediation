@@ -25,7 +25,8 @@ function formsContainingBlock(style: CSSStyleDeclaration): boolean {
     set(style.getPropertyValue('translate')) ||
     set(style.getPropertyValue('rotate')) ||
     set(style.getPropertyValue('scale')) ||
-    /\b(transform|perspective|filter)\b/.test(style.getPropertyValue('will-change')) ||
+    // exact property names: `transform-origin` or `filter-foo` are not triggers
+    style.getPropertyValue('will-change').split(',').some((name) => ['transform', 'perspective', 'filter'].includes(name.trim())) ||
     /\b(layout|paint|strict|content)\b/.test(style.getPropertyValue('contain')) ||
     /\b(size|inline-size)\b/.test(style.getPropertyValue('container-type'))
   );
