@@ -163,7 +163,7 @@ export function Dashboard() {
             <div className="actions">
               <button className="btn ghost">Export</button>
               {/* A disclosure, not an ARIA menu: plain links, no arrow-key navigation to promise. */}
-              <button className="btn" aria-expanded={menu} aria-controls={menuId} onClick={() => setMenu((m) => !m)}>More ▾</button>
+              <button className="btn" aria-expanded={menu} aria-controls={menu ? menuId : undefined} onClick={() => setMenu((m) => !m)}>More ▾</button>
               <button className="btn primary" onClick={() => setModal(true)}>Refund…</button>
               {menu && (
                 <div className="menu" id={menuId}>
