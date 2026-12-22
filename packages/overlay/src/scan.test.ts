@@ -55,6 +55,14 @@ describe('scanElement', () => {
     expect(props(host.firstElementChild!).sort()).toEqual(['border-top-left-radius', 'font-size'].sort());
   });
 
+  it('matches a negative margin by its size and keeps the sign in the suggestion', () => {
+    const host = mount(`<div style="margin-top:-9px">x</div>`);
+    expect(issues(host.firstElementChild!)).toEqual([
+      { property: 'margin-top', value: '-9px', nearest: { name: 'spacing.sm', value: '-8px' }, nearMiss: true },
+    ]);
+    expect(issues(mount(`<div style="margin-top:-8px">x</div>`).firstElementChild!)).toEqual([]); // exactly a token, pulled the other way
+  });
+
   it('ignores zero, auto, transparent and unrelated values', () => {
     const host = mount(`<div style="padding:0;margin-top:auto;background-color:transparent">x</div>`);
     expect(issues(host.firstElementChild!)).toEqual([]);
