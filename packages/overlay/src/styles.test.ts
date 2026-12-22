@@ -25,7 +25,40 @@ describe('overlay palette', () => {
     const accents = values('accent');
     const panels = values('bg-solid');
     expect(accents.length).toBeGreaterThanOrEqual(2);
+    expect(panels).toHaveLength(accents.length); // every theme has both, or the pairs below would not line up
     accents.forEach((accent, i) => expect(contrast(accent, panels[i]), `theme ${i}`).toBeGreaterThanOrEqual(3));
+  });
+
+  it('keeps the drift mark at 3:1 against the panel and its text at 4.5:1 on the mark, in light and dark', () => {
+    const marks = values('mark');
+    const panels = values('bg-solid');
+    const text = values('on-mark');
+    expect(marks.length).toBeGreaterThanOrEqual(2);
+    expect(panels).toHaveLength(marks.length);
+    expect(text).toHaveLength(marks.length);
+    marks.forEach((mark, i) => {
+      expect(contrast(mark, panels[i]), `mark ${i}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(text[i], mark), `text on mark ${i}`).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  it('declares an opaque outline before the blended one, for browsers that cannot parse color-mix()', () => {
+    expect(OVERLAY_CSS).toMatch(/\.rem-pin \{[^}]*outline: 2px solid var\(--mark\); outline: 2px solid color-mix/);
+  });
+
+  it('indents a row\'s issues under its name: a number column wide enough for three digits, plus the row gap', () => {
+    const num = Number(/\.rem-num \{ flex: none; min-width: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const padding = Number(/\.rem-badge, [^{,]*\.rem-num \{[^}]*padding: 0 (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const digit = 6.7; // an 11px tabular digit
+    expect(num).toBeGreaterThanOrEqual(Math.ceil(3 * digit + 2 * padding));
+    const gap = Number(/\.rem-row-head \{[^}]*gap: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const indent = Number(/\.rem-issues \{ margin: [^;]*? (\d+)px; \}/.exec(OVERLAY_CSS)?.[1]);
+    expect(num + gap).toBeGreaterThan(0);
+    expect(indent).toBe(num + gap);
+  });
+
+  it('rings the quiet dot in the panel colour, so it shows on a host page whose theme differs from the overlay', () => {
+    expect(OVERLAY_CSS).toMatch(/\[data-repeat="true"\][^{]*::before \{[^}]*box-shadow: 0 0 0 1px var\(--bg-solid\)/);
   });
 
   it('gives the 18px page badge a 24px hit area', () => {
@@ -51,10 +84,15 @@ describe('overlay palette', () => {
   });
 
   it('lets reduced transparency switch the panel blur off: its override comes after the rule it overrides', () => {
-    const blur = OVERLAY_CSS.lastIndexOf('backdrop-filter: blur');
-    const off = OVERLAY_CSS.indexOf('backdrop-filter: none');
-    expect(blur).toBeGreaterThan(-1);
-    expect(off).toBeGreaterThan(blur); // equal specificity: the later rule wins
+    // the prefixed and the standard property are separate declarations; each needs its own override after it
+    for (const prop of ['-webkit-backdrop-filter', 'backdrop-filter']) {
+      // `(?<![\w-])` so the standard name does not match inside the prefixed one
+      const last = (value: string) => Math.max(...[...OVERLAY_CSS.matchAll(new RegExp(`(?<![\\w-])${prop}: ${value}`, 'g'))].map((m) => m.index!), -1);
+      const blur = last('blur');
+      const off = last('none');
+      expect(blur, `${prop} blur`).toBeGreaterThan(-1);
+      expect(off, `${prop} none`).toBeGreaterThan(blur); // equal specificity: the later rule wins
+    }
   });
 
   it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {

@@ -25,7 +25,8 @@ function formsContainingBlock(style: CSSStyleDeclaration): boolean {
     set(style.getPropertyValue('translate')) ||
     set(style.getPropertyValue('rotate')) ||
     set(style.getPropertyValue('scale')) ||
-    /\b(transform|perspective|filter)\b/.test(style.getPropertyValue('will-change')) ||
+    // exact property names: `transform-origin` or `filter-foo` are not triggers
+    style.getPropertyValue('will-change').split(',').some((name) => ['transform', 'perspective', 'filter'].includes(name.trim())) ||
     /\b(layout|paint|strict|content)\b/.test(style.getPropertyValue('contain')) ||
     /\b(size|inline-size)\b/.test(style.getPropertyValue('container-type'))
   );
@@ -152,12 +153,23 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
  */
 export function pinnedFlags(elements: Element[], win: Window = window): boolean[] {
   const memo = new Map<Element, boolean>();
+  // A transformed, filtered or contained ancestor becomes the containing block of its `fixed`
+  // descendants: they then scroll with that ancestor, like any other absolutely placed element.
+  const boundMemo = new Map<Element, boolean>();
+  const documentBound = (el: Element | null): boolean => {
+    if (!el || el === win.document.documentElement) return false;
+    const known = boundMemo.get(el);
+    if (known !== undefined) return known;
+    const result = formsContainingBlock(win.getComputedStyle(el)) || documentBound(el.parentElement);
+    boundMemo.set(el, result);
+    return result;
+  };
   const pinned = (el: Element | null): boolean => {
     if (!el || el === win.document.documentElement) return false;
     const known = memo.get(el);
     if (known !== undefined) return known;
     const position = win.getComputedStyle(el).position;
-    const result = position === 'fixed' || position === 'sticky' || pinned(el.parentElement);
+    const result = (position === 'fixed' && !documentBound(el.parentElement)) || position === 'sticky' || pinned(el.parentElement);
     memo.set(el, result);
     return result;
   };

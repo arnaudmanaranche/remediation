@@ -95,6 +95,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
+  const pinLayerRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false); // the page layer is portalled into <body>: client only
   const pillRef = useRef<HTMLButtonElement>(null);
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
@@ -257,7 +258,14 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const inside = rootRef.current?.contains(document.activeElement);
+      // the page numbers are portalled out of the root, but they are the overlay too
+      const active = document.activeElement;
+      const mine = (root: HTMLElement | null) => !!root?.contains(active);
+      const inside = mine(rootRef.current) || mine(layerRef.current) || mine(pinLayerRef.current);
+      // Focus in another overlay that is open (its panel exists): that one handles its own Escape.
+      // A closed sibling has no listener, so for it we still close.
+      const owner = active?.closest<HTMLElement>(`[${OVERLAY_ATTR}]`)?.dataset.overlayId;
+      if (!inside && owner && document.getElementById(owner)) return;
       setOpen(false);
       if (inside) pillRef.current?.focus();
     };
@@ -347,20 +355,37 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
             }}
           />
         )}
-        <button
-          type="button"
-          className="rem-badge"
-          data-active={isActive}
-          data-repeat={repeat[i]}
-          tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
-          style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
-          aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
-          onMouseEnter={() => setActive({ key: group.key })}
-          onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
-          onClick={() => select(group)}
-        >
-          {n}
-        </button>
+        {repeat[i] ? (
+          // A quiet dot is a mouse-only duplicate of the numbered member: decorative and not focusable,
+          // so a screen reader (and focus) meets one control per finding, not one per element.
+          <span
+            className="rem-badge"
+            aria-hidden="true"
+            data-active={isActive}
+            data-repeat
+            style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
+            onMouseEnter={() => setActive({ key: group.key })}
+            onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)}
+            onClick={() => select(group)}
+          >
+            {n}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="rem-badge"
+            data-active={isActive}
+            data-repeat={false}
+            tabIndex={-1} // keyboard users go through the panel instead of 10+ extra tab stops
+            style={{ ...(pinned[i] ? { position: 'fixed' as const } : null), left: pos.x, top: pos.y }}
+            aria-label={`Finding ${n}: ${drift.component ?? drift.label}. Show details`}
+            onMouseEnter={() => setActive({ key: group.key })}
+            onMouseLeave={() => setActive(focusPreview ? { key: focusPreview.group.key } : null)} // a focused row stays highlighted
+            onClick={() => select(group)}
+          >
+            {n}
+          </button>
+        )}
       </Fragment>
     );
   };
@@ -371,7 +396,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
         ref={rootRef}
         className="rem-root"
         data-appearance={appearance}
-        {...{ [OVERLAY_ATTR]: '' }}
+        data-overlay-id={panelId} {...{ [OVERLAY_ATTR]: '' }}
       >
         <div className="rem-dock">
           {open && (
@@ -504,10 +529,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
           // Positions are measured relative to each layer's own origin. The scroll handler only has
           // to correct nested scroll containers.
           <>
-            <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
+            <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} data-overlay-id={panelId} {...{ [OVERLAY_ATTR]: '' }}>
               {measuring && members.map((m, i) => (pinned[i] ? null : renderBadge(m, i)))}
             </div>
-            <div className="rem-root rem-pinlayer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
+            <div ref={pinLayerRef} className="rem-root rem-pinlayer" data-appearance={appearance} data-overlay-id={panelId} {...{ [OVERLAY_ATTR]: '' }}>
               {measuring && members.map((m, i) => (pinned[i] ? renderBadge(m, i) : null))}
             </div>
           </>,

@@ -20,7 +20,8 @@ const LIGHT = `
   --label: #1d1d1f;
   --label2: rgba(60, 60, 67, 0.74);
   --red: #d70015;
-  --mark: #e88a00;
+  --mark: #b85c00; /* 4.1:1 against --bg-solid; white on it is 4.6:1 */
+  --on-mark: #ffffff;
   --accent: #007aff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 `;
@@ -37,6 +38,7 @@ const DARK = `
   --label2: rgba(235, 235, 245, 0.7);
   --red: #ff6961;
   --mark: #ff9f0a;
+  --on-mark: #1d1d1f;
   --accent: #0a84ff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 `;
@@ -73,7 +75,7 @@ ${ROOT} .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo,
 /* Every drift gets a small number on the page, the same number as its row in the panel. Only the
    active one (hovered/focused, on the page or in the panel) turns amber and shows its extent: a soft
    outline 2px off the element, copying its corner radii (set inline). */
-${ROOT} .rem-pin { position: absolute; outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
+${ROOT} .rem-pin { position: absolute; outline: 2px solid var(--mark); outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
 ${ROOT} .rem-badge, ${ROOT} .rem-num {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   display: flex; align-items: center; justify-content: center;
@@ -85,10 +87,11 @@ ${ROOT} .rem-badge {
   position: absolute; pointer-events: auto;
   background: var(--label); color: var(--bg-solid); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
-/* A finding on many elements: the first shows the number, the rest are quiet dots until it is active. */
+/* A finding on many elements: the first shows the number, the rest are quiet dots until it is active.
+   The dot carries a 1px ring in the panel colour, so it stays visible when the host page's theme differs from the overlay's. */
 ${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"]) { padding: 0; background: transparent; box-shadow: none; font-size: 0; color: transparent; }
-${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"])::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--label); opacity: 0.5; }
-${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: #1d1d1f; }
+${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"])::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--label); opacity: 0.6; box-shadow: 0 0 0 1px var(--bg-solid); }
+${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: var(--on-mark); }
 
 /* Dock: panel + pill */
 .rem-layer${ROOT} { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; }
@@ -125,7 +128,8 @@ ${ROOT} .rem-list { overflow: auto; padding: 6px; overscroll-behavior: contain; 
 ${ROOT} .rem-row { padding: 10px; border-radius: 10px; }
 ${ROOT} .rem-row[data-active="true"] { background: var(--fill); }
 ${ROOT} .rem-row-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-${ROOT} .rem-num { flex: none; background: var(--fill-strong); color: var(--label); }
+/* A fixed-width column wide enough for a three-digit number at 11px (with its padding), so every row's name and issues line up. */
+${ROOT} .rem-num { flex: none; min-width: 32px; background: var(--fill-strong); color: var(--label); }
 ${ROOT} .rem-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 ${ROOT} .rem-name b { font-weight: 600; }
 ${ROOT} .rem-name span { color: var(--muted); }
@@ -135,7 +139,8 @@ ${ROOT} .rem-row:hover .rem-copy, ${ROOT} .rem-row:focus-within .rem-copy, ${ROO
 ${ROOT} .rem-copy:hover { background: var(--fill-strong); color: var(--label); }
 ${ROOT} .rem-copy[data-state="failed"] { color: var(--red); }
 
-${ROOT} .rem-issues { margin: 2px 0 0 24px; }
+/* Lines up under the row's name: the number column (32) plus the row-head gap (8). */
+${ROOT} .rem-issues { margin: 2px 0 0 40px; }
 ${ROOT} .rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
 ${ROOT} .rem-issue[data-previewable]:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
 ${ROOT} .rem-prop { font-size: 12px; color: var(--muted); }
