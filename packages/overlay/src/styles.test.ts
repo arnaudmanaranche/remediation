@@ -29,6 +29,19 @@ describe('overlay palette', () => {
     accents.forEach((accent, i) => expect(contrast(accent, panels[i]), `theme ${i}`).toBeGreaterThanOrEqual(3));
   });
 
+  it('keeps the drift mark at 3:1 against the panel and its text at 4.5:1 on the mark, in light and dark', () => {
+    const marks = values('mark');
+    const panels = values('bg-solid');
+    const text = values('on-mark');
+    expect(marks.length).toBeGreaterThanOrEqual(2);
+    expect(panels).toHaveLength(marks.length);
+    expect(text).toHaveLength(marks.length);
+    marks.forEach((mark, i) => {
+      expect(contrast(mark, panels[i]), `mark ${i}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(text[i], mark), `text on mark ${i}`).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();

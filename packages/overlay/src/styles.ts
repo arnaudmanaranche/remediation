@@ -20,7 +20,8 @@ const LIGHT = `
   --label: #1d1d1f;
   --label2: rgba(60, 60, 67, 0.74);
   --red: #d70015;
-  --mark: #e88a00;
+  --mark: #b85c00; /* 4.1:1 against --bg-solid; white on it is 4.6:1 */
+  --on-mark: #ffffff;
   --accent: #007aff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 `;
@@ -37,6 +38,7 @@ const DARK = `
   --label2: rgba(235, 235, 245, 0.7);
   --red: #ff6961;
   --mark: #ff9f0a;
+  --on-mark: #1d1d1f;
   --accent: #0a84ff;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 `;
@@ -88,7 +90,7 @@ ${ROOT} .rem-badge {
 /* A finding on many elements: the first shows the number, the rest are quiet dots until it is active. */
 ${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"]) { padding: 0; background: transparent; box-shadow: none; font-size: 0; color: transparent; }
 ${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"])::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--label); opacity: 0.5; }
-${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: #1d1d1f; }
+${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: var(--on-mark); }
 
 /* Dock: panel + pill */
 .rem-layer${ROOT} { position: absolute; inset: auto; left: 0; top: 0; width: 0; height: 0; }
