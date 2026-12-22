@@ -46,8 +46,11 @@ describe('overlay palette', () => {
     expect(OVERLAY_CSS).toMatch(/\.rem-pin \{[^}]*outline: 2px solid var\(--mark\); outline: 2px solid color-mix/);
   });
 
-  it('indents a row\'s issues under its name: the number\'s minimum width plus the row gap', () => {
-    const num = Number(/\.rem-badge, [^{,]*\.rem-num \{[^}]*min-width: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+  it('indents a row\'s issues under its name: a number column wide enough for three digits, plus the row gap', () => {
+    const num = Number(/\.rem-num \{ flex: none; min-width: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const padding = Number(/\.rem-badge, [^{,]*\.rem-num \{[^}]*padding: 0 (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const digit = 6.7; // an 11px tabular digit
+    expect(num).toBeGreaterThanOrEqual(Math.ceil(3 * digit + 2 * padding));
     const gap = Number(/\.rem-row-head \{[^}]*gap: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
     const indent = Number(/\.rem-issues \{ margin: [^;]*? (\d+)px; \}/.exec(OVERLAY_CSS)?.[1]);
     expect(num + gap).toBeGreaterThan(0);
