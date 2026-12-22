@@ -242,6 +242,24 @@ describe('pinnedFlags', () => {
   });
 });
 
+describe('pinnedFlags and fixed containing blocks', () => {
+  it('does not pin a fixed element whose ancestor is transformed, filtered, or paint-contained: it scrolls with that ancestor', () => {
+    const host = mount(`
+      <div style="transform:translateZ(0)"><i id="t" style="position:fixed"></i></div>
+      <div style="filter:blur(0px)"><section><i id="f" style="position:fixed"></i></section></div>
+      <div style="contain:paint"><i id="c" style="position:fixed"></i></div>
+      <div style="will-change:transform"><i id="w" style="position:fixed"></i></div>
+      <div><i id="plain" style="position:fixed"></i></div>`);
+    const q = (s: string) => host.querySelector(s)!;
+    expect(pinnedFlags([q('#t'), q('#f'), q('#c'), q('#w'), q('#plain')])).toEqual([false, false, false, false, true]);
+  });
+
+  it('still pins what is inside a truly fixed bar even when the bar has its own transform', () => {
+    const host = mount('<header style="position:fixed;transform:translateZ(0)"><i id="in"></i></header>');
+    expect(pinnedFlags([host.querySelector('#in')!])).toEqual([true]);
+  });
+});
+
 describe('occludedFlags', () => {
   const box = { left: 10, top: 10, width: 20, height: 20 };
   const ignore = '[data-remediation-overlay]';

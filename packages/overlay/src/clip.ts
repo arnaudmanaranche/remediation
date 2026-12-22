@@ -152,12 +152,32 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
  */
 export function pinnedFlags(elements: Element[], win: Window = window): boolean[] {
   const memo = new Map<Element, boolean>();
+  // A transformed, filtered or contained ancestor becomes the containing block of its `fixed`
+  // descendants: they then scroll with that ancestor, like any other absolutely placed element.
+  const boundMemo = new Map<Element, boolean>();
+  const documentBound = (el: Element | null): boolean => {
+    if (!el || el === win.document.documentElement) return false;
+    const known = boundMemo.get(el);
+    if (known !== undefined) return known;
+    const cs = win.getComputedStyle(el);
+    const none = (v: string) => !v || v === 'none';
+    const establishes =
+      !none(cs.transform) ||
+      !none(cs.perspective) ||
+      !none(cs.filter) ||
+      !none(cs.getPropertyValue('backdrop-filter')) ||
+      /transform|perspective|filter/.test(cs.willChange) ||
+      /layout|paint|strict|content/.test(cs.contain);
+    const result = establishes || documentBound(el.parentElement);
+    boundMemo.set(el, result);
+    return result;
+  };
   const pinned = (el: Element | null): boolean => {
     if (!el || el === win.document.documentElement) return false;
     const known = memo.get(el);
     if (known !== undefined) return known;
     const position = win.getComputedStyle(el).position;
-    const result = position === 'fixed' || position === 'sticky' || pinned(el.parentElement);
+    const result = (position === 'fixed' && !documentBound(el.parentElement)) || position === 'sticky' || pinned(el.parentElement);
     memo.set(el, result);
     return result;
   };
