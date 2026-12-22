@@ -73,6 +73,7 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
 
 function Modal({ onClose }: { onClose: () => void }) {
   const titleId = useId();
+  const descId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   // Same dialog pattern a real app needs: focus moves in, Tab stays in, Escape closes, focus goes back.
   useEffect(() => {
@@ -101,9 +102,9 @@ function Modal({ onClose }: { onClose: () => void }) {
   };
   return (
     <div className="backdrop" onClick={onClose}>
-      <div ref={dialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div ref={dialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descId} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <h2 id={titleId}>Refund order A-1042?</h2>
-        <p style={{ margin: 0, color: '#71717a' }}>This returns $1,240.00 to Ada Lovelace. It can't be undone.</p>
+        <p id={descId} style={{ margin: 0, color: '#71717a' }}>This returns $1,240.00 to Ada Lovelace. It can't be undone.</p>
         <div className="row">
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn danger" onClick={onClose}>Refund</button>
