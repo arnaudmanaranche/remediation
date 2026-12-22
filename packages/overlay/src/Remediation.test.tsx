@@ -572,6 +572,21 @@ describe('<Remediation />', () => {
       rect.mockRestore();
     });
 
+    it('gives no number to a sticky element that is entirely outside the window (a footer further down)', async () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const top = this.id === 'footer' ? 3000 : 10;
+        return { x: 0, y: top, left: 0, top, right: 100, bottom: top + 30, width: 100, height: 30, toJSON: () => ({}) } as DOMRect;
+      });
+      await render(
+        <>
+          <div id="footer" style={{ position: 'sticky', bottom: 0, paddingLeft: '17px' }}>footer</div>
+          <div id="bar" style={{ position: 'sticky', top: 0, paddingLeft: '19px' }}>bar</div>
+          <Remediation tokens={tokens} />
+        </>
+      );
+      expect(document.querySelectorAll('.rem-pinlayer .rem-badge')).toHaveLength(1); // the bar, not the footer
+    });
+
     it('keeps a number for an element in the far corner inside the window, not just off the top-left', async () => {
       const size = (w: number, h: number) => {
         Object.defineProperty(window, 'innerWidth', { value: w, configurable: true });

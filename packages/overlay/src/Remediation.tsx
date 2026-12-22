@@ -1,7 +1,7 @@
 import { createPortal, flushSync } from 'react-dom';
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { badgeWidth, clampBadge, placeBadges, type Box, type Position } from './badges.js';
-import { occludedFlags, pinnedFlags, viewLimits, visibleBoxes } from './clip.js';
+import { intersect, occludedFlags, pinnedFlags, viewLimits, visibleBoxes } from './clip.js';
 import { isProduction } from './env.js';
 import { Glyph } from './glyphs.js';
 import { restoreStyle } from './preview-style.js';
@@ -288,10 +288,13 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const limits = measuring ? viewLimits() : { page: null, viewport: null };
   const badgePositions: (Position | null)[] = members.map(() => null);
   const originOf = (i: number) => (pinned[i] ? VIEWPORT_ORIGIN : origin);
+  // A sticky/fixed element that is not in the window (a footer further down the page, a bar scrolled
+  // away) has nothing on screen to point at; its number would only pile up at the window's edge.
+  const inWindow = (i: number) => !pinned[i] || !limits.viewport || (visible[i] !== null && intersect(visible[i]!, limits.viewport) !== null);
   for (const wantPinned of [false, true]) {
     const idx = members.map((_, i) => i).filter((i) => !!pinned[i] === wantPinned);
     const placed = placeBadges(
-      idx.map((i) => (elements[i].isConnected && visible[i] && !covered[i] ? toLayer(visible[i]!, originOf(i)) : null)),
+      idx.map((i) => (elements[i].isConnected && visible[i] && !covered[i] && inWindow(i) ? toLayer(visible[i]!, originOf(i)) : null)),
       idx.map((i) => badgeWidth(String(members[i].n)))
     );
     // What the layer can show: the page for the document layer, the window for the viewport layer.

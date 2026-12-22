@@ -31,7 +31,7 @@ function formsContainingBlock(style: CSSStyleDeclaration): boolean {
   );
 }
 
-function intersect(a: Box, b: Box): Box | null {
+export function intersect(a: Box, b: Box): Box | null {
   const left = Math.max(a.left, b.left);
   const top = Math.max(a.top, b.top);
   const right = Math.min(a.left + a.width, b.left + b.width);
