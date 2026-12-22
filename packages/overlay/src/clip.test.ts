@@ -117,6 +117,21 @@ describe('visibleBoxes', () => {
     expect(visibleBoxes([inside, shown, own])).toEqual([null, { left: 0, top: 0, width: 10, height: 10 }, null]);
   });
 
+  it('clips to a paint-contained ancestor even though it is not an overflow box', () => {
+    const outside = (style: string) => {
+      const host = mount(`<div id="box" style="${style}"><div id="item"></div></div>`);
+      place(host.querySelector('#box')!, { left: 0, top: 100, width: 100, height: 100 }, { w: 100, h: 100 });
+      const item = host.querySelector('#item')!;
+      place(item, { left: 0, top: 500, width: 20, height: 20 }); // well below the box
+      return visibleBoxes([item])[0];
+    };
+    expect(outside('')).not.toBeNull(); // an ordinary box does not clip what spills out of it
+    document.body.innerHTML = '';
+    expect(outside('contain:paint')).toBeNull();
+    document.body.innerHTML = '';
+    expect(outside('contain:content')).toBeNull(); // content = layout paint style
+  });
+
   describe('containing blocks that are not positioned', () => {
     // A scroll box 100x100 at (0,100) wrapping `item`, which is placed well outside it.
     const boxWith = (boxStyle: string, itemStyle: string) => {

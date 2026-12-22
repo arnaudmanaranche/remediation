@@ -62,7 +62,9 @@ export function visibleBoxes(elements: Element[], win: Window = window): (Box | 
     const style = win.getComputedStyle(el);
     // overflow does not apply to non-replaced inline boxes; their client size is 0 and would hide everything.
     const inline = style.display === 'inline' || style.display === 'contents';
-    const clips = !inline && (style.overflowX !== 'visible' || style.overflowY !== 'visible');
+    // `contain: paint` (also implied by `content`/`strict`) clips to the padding box like overflow does.
+    const paintContained = /\b(paint|strict|content)\b/.test(style.getPropertyValue('contain'));
+    const clips = !inline && (style.overflowX !== 'visible' || style.overflowY !== 'visible' || paintContained);
     let clip: Box | null = null;
     if (clips) {
       const r = el.getBoundingClientRect();
