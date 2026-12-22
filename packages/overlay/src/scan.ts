@@ -112,7 +112,7 @@ function checkLength(property: string, value: string, tokens: Record<string, num
 
 function isUserAgentDefault(issue: Issue, raw: string, ownFontPx: number, ua: UaStyle | null): boolean {
   if (!ua) return false;
-  const prop = issue.property === 'border-color' ? 'border-top-color' : issue.property;
+  const prop = issue.property === 'border-color' ? 'border-top-color' : issue.property === 'border-radius' ? 'border-top-left-radius' : issue.property;
   const def = ua.values[prop];
   if (!def) return false;
 
@@ -217,13 +217,17 @@ export function scanElement(
 
   for (const prop of SPACING_PROPS) push(checkLength(prop, get(prop), tokens.spacing));
 
-  const seenRadii = new Set<string>();
-  for (const prop of RADIUS_PROPS) {
-    const v = get(prop);
-    if (v && !seenRadii.has(v)) {
-      seenRadii.add(v);
-      push(checkLength(prop, v, tokens.radii));
-    }
+  const radii = RADIUS_PROPS.map((prop) => get(prop));
+  if (radii.every((v) => v === radii[0])) {
+    push(checkLength('border-radius', radii[0], tokens.radii), radii[0]); // one shared radius: one finding for the shorthand
+  } else {
+    const seenRadii = new Set<string>();
+    RADIUS_PROPS.forEach((prop, i) => {
+      if (radii[i] && !seenRadii.has(radii[i])) {
+        seenRadii.add(radii[i]);
+        push(checkLength(prop, radii[i], tokens.radii));
+      }
+    });
   }
 
   const fontSize = get('font-size');

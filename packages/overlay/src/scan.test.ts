@@ -52,7 +52,16 @@ describe('scanElement', () => {
 
   it('flags radius and font-size', () => {
     const host = mount(`<div style="border-radius:5px;font-size:15px">x</div>`);
-    expect(props(host.firstElementChild!).sort()).toEqual(['border-top-left-radius', 'font-size'].sort());
+    expect(props(host.firstElementChild!).sort()).toEqual(['border-radius', 'font-size'].sort());
+  });
+
+  it('reports one border-radius for a uniform radius, and per corner only when the corners differ', () => {
+    const uniform = mount(`<div style="border-radius:5px">x</div>`);
+    expect(issues(uniform.firstElementChild!)).toEqual([
+      { property: 'border-radius', value: '5px', nearest: { name: 'radius.sm', value: '4px' }, nearMiss: true },
+    ]);
+    const mixed = mount(`<div style="border-radius:5px 5px 9px 9px">x</div>`);
+    expect(props(mixed.firstElementChild!).sort()).toEqual(['border-bottom-right-radius', 'border-top-left-radius']);
   });
 
   it('matches a negative margin by its size and keeps the sign in the suggestion', () => {
