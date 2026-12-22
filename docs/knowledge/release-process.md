@@ -24,9 +24,10 @@ token scoped to `remediation` alone gets a misleading `404` on `remediation-over
 - **release-please** manages versioning + CHANGELOG from Conventional Commits:
   `.github/workflows/release-please.yml`, `release-please-config.json`,
   `.release-please-manifest.json` (holds the current version). The config sets
-  `pre-major: true`, so the first breaking commit (`feat!:` / BREAKING CHANGE)
-  after a 0.x release bumps straight to **1.0.0** instead of 0.19.0. Preserve
-  this flag — removing it silently reverts to 0.x bumps forever.
+  `bump-minor-pre-major: true` on each package, so below 1.0 a breaking commit
+  (`feat!:` / BREAKING CHANGE) bumps the minor, not the major. The CLI is already past 1.0, so
+  this only matters for the overlay. To cut a deliberate 1.0.0, put `Release-As: 1.0.0` in a commit
+  message. (`pre-major` is not a release-please option and does nothing.)
 - **`.github/workflows/publish.yml`** publishes to npm on release (per package, by tag).
 - Changelog sections: `feat` → Features, `fix` → Bug Fixes, `perf` → Performance.
   `refactor` and `chore` are hidden.
