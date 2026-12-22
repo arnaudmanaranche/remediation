@@ -194,7 +194,12 @@ export function occludedFlags(elements: Element[], boxes: (Box | null)[], ignore
     if (x1 <= x0 || y1 <= y0) return false;
     /** The element on top at a point if it covers `el`, else null. */
     const coverAt = (x: number, y: number): Element | null => {
-      const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector));
+      // A fully transparent element can be hit-tested but covers nothing you can see.
+      const invisible = (candidate: Element) => {
+        for (let p: Element | null = candidate; p; p = p.parentElement) if (parseFloat(win.getComputedStyle(p).opacity) === 0) return true;
+        return false;
+      };
+      const top = doc.elementsFromPoint(x, y).find((candidate) => !candidate.closest(ignoreSelector) && !invisible(candidate));
       return top && top !== el && !el.contains(top) && !top.contains(el) ? top : null;
     };
     const w = x1 - x0;

@@ -266,6 +266,17 @@ describe('occludedFlags', () => {
     expect(occludedFlags([a], [box], ignore)).toEqual([false]); // ancestor on top (e.g. pointer-events: none)
   });
 
+  it('is not covered by something fully transparent on top, itself or through an ancestor', () => {
+    const host = mount('<p id="a"></p><div id="ghost" style="opacity:0"></div><div id="wrap" style="opacity:0"><i id="inner"></i></div><div id="solid"></div>');
+    const [a, ghost, inner, solid] = ['#a', '#ghost', '#inner', '#solid'].map((s) => host.querySelector(s)!);
+    stackAt([ghost, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+    stackAt([inner, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([false]);
+    stackAt([ghost, solid, a]);
+    expect(occludedFlags([a], [box], ignore)).toEqual([true]); // a real cover below the ghost still counts
+  });
+
   it('is not covered when it peeks out from behind something: any uncovered probe point counts as visible', () => {
     const host = mount('<p id="a"></p><div id="modal"></div>');
     const [a, modal] = ['#a', '#modal'].map((s) => host.querySelector(s)!);
