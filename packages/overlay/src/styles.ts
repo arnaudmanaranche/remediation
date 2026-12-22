@@ -142,6 +142,14 @@ ${ROOT} .rem-to small { color: var(--muted); font: inherit; font-weight: 400; }
 ${ROOT} .rem-arrow { color: var(--muted); }
 ${ROOT} .rem-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 0.5px rgba(128, 128, 128, 0.7); }
 
+${ROOT} .rem-more { margin: 2px 0 0 24px; }
+${ROOT} .rem-more-toggle { display: block; margin-left: -6px; padding: 2px 6px; min-height: 24px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+${ROOT} .rem-more-toggle:hover { background: var(--fill); color: var(--label); }
+${ROOT} .rem-members { margin-top: 2px; }
+${ROOT} .rem-member { margin-left: -6px; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+${ROOT} .rem-member b { font-weight: 500; color: var(--label); }
+${ROOT} .rem-member:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
+
 ${ROOT} .rem-empty { padding: 28px 16px 32px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 ${ROOT} .rem-empty svg { color: var(--muted); margin-bottom: 4px; }
 ${ROOT} .rem-empty b { font-weight: 600; }

@@ -64,6 +64,14 @@ describe('overlay palette', () => {
     expect(scoped).toHaveLength(roots.length); // every use is tied to the attribute
   });
 
+  it('wraps long member names instead of letting them overflow the fixed-width panel', () => {
+    expect(OVERLAY_CSS).toMatch(/\.rem-member \{[^}]*overflow-wrap: anywhere/);
+  });
+
+  it('gives the focusable members toggle the 24px minimum height', () => {
+    expect(Number(/\.rem-more-toggle \{[^}]*min-height: (\d+)px/.exec(OVERLAY_CSS)?.[1])).toBeGreaterThanOrEqual(24);
+  });
+
   it('uses a package-specific keyframes name, so it cannot collide with a host animation', () => {
     const declared = [...OVERLAY_CSS.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]);
     expect(declared.length).toBeGreaterThan(0);

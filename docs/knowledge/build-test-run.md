@@ -33,7 +33,9 @@ The UI follows Apple's HIG (macOS panel): system font 13px, light/dark via `appe
 no motion under Reduce Motion, >=24px controls, keyboard + `aria` support. Styles live in
 `packages/overlay/src/styles.ts` (scoped under `.rem-root`; the reset uses `:where()` so classes win).
 Quiet by design (Operate-mode tool): colour appears only where something is wrong (a status dot, swatches, and amber on the active item).
-Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
+Elements with identical drift are one **finding** (`groupDrifts` in `scan.ts`: same property, value and
+nearest token): one panel row ("Card ×5 · 5 elements", members expandable), one shared number on every
+member, one fix prompt, and the hover preview applies to all members. Each flagged element gets a small number on the page (`badges.ts` nudges overlapping ones apart),
 matching its panel row, in an `absolute` layer portalled into `<body>` (so the browser scrolls it with the
 page: a `fixed` layer chased by a scroll handler visibly lags; positions are measured relative to the layer's
 own origin). Numbers are drawn only for the visible part of an element (`clip.ts` intersects it with every
