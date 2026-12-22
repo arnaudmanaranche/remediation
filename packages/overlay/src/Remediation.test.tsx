@@ -2,9 +2,11 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { Remediation } from './Remediation.js';
+import { tokensFromConfig } from './tokens.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const tokens = tokensFromConfig({ '#2563eb': 'colors.primary', '16px': 'spacing.md', '8px': 'spacing.sm' });
 const mounted: Root[] = [];
 
 afterEach(async () => {
@@ -14,31 +16,176 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
-async function render() {
+async function render(app: React.ReactElement) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   mounted.push(root);
-  await act(async () => root.render(<Remediation />));
+  await act(async () => root.render(app));
   return container;
 }
 
 describe('<Remediation />', () => {
-  it('renders its marker element outside production', async () => {
-    const container = await render();
-    expect(container.querySelector('[data-remediation-overlay]')).not.toBeNull();
+  it('shows a drift count and lists off-token elements with the nearest token', async () => {
+    const container = await render(
+      <>
+        <button className="cta" style={{ padding: '17px', color: '#2563eb' }}>buy</button>
+        <p style={{ padding: '16px' }}>fine</p>
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const text = container.querySelector('[data-remediation-overlay]')!.textContent!;
+    expect(text).toContain('4 drifts in 1 element');
+    expect(text).toContain('button.cta');
+    expect(text).toContain('padding-left');
+    expect(text).toContain('17px');
+    expect(text).toContain('spacing.md');
+  });
+
+  describe('copy fix prompt', () => {
+    const setClipboard = (value: unknown) => Object.defineProperty(navigator, 'clipboard', { configurable: true, value });
+    afterEach(() => {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    });
+    const renderDrift = () =>
+      render(
+        <>
+          <p style={{ padding: '17px' }}>drifts</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+    const copyButton = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => /cop(y|ied)/.test(b.textContent ?? ''))!;
+
+    it('confirms a successful copy', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+      const container = await renderDrift();
+      await act(async () => copyButton(container).click());
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Fix design-token drift'));
+      expect(copyButton(container).textContent).toBe('copied ✓');
+    });
+
+    it('says so when the clipboard refuses the write, instead of an unhandled rejection', async () => {
+      setClipboard({ writeText: vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError')) });
+      const container = await renderDrift();
+      await act(async () => copyButton(container).click());
+      expect(copyButton(container).textContent).toBe('copy failed');
+    });
+
+    it('says so when there is no clipboard at all (insecure context)', async () => {
+      const container = await renderDrift();
+      await act(async () => copyButton(container).click());
+      expect(copyButton(container).textContent).toBe('copy failed');
+    });
+  });
+
+  it('says so when there is no drift', async () => {
+    const container = await render(
+      <>
+        <p style={{ padding: '16px' }}>fine</p>
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('no drift');
+  });
+
+  it('rescans when the DOM changes', async () => {
+    const container = await render(
+      <>
+        <div id="host" />
+        <Remediation tokens={tokens} />
+      </>
+    );
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('no drift');
+
+    const el = document.createElement('div');
+    el.style.padding = '17px';
+    container.querySelector('#host')!.appendChild(el);
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+
+    expect(container.querySelector('[data-remediation-overlay]')!.textContent).toContain('4 drifts');
+  });
+
+  it('rescans when <html> itself changes, not only <body> and below', async () => {
+    const container = await render(<Remediation tokens={tokens} />);
+    const text = () => container.querySelector('[data-remediation-overlay]')!.textContent!;
+    expect(text()).toContain('no drift');
+    try {
+      document.documentElement.style.paddingLeft = '17px';
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+    } finally {
+      document.documentElement.removeAttribute('style');
+    }
+  });
+
+  it('rescans when a stylesheet changes, as a dev server does when it hot-swaps CSS', async () => {
+    const container = await render(<p>text</p>);
+    const overlay = await render(<Remediation tokens={tokens} />);
+    const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
+    expect(text()).toContain('no drift');
+    const style = document.createElement('style');
+    document.head.appendChild(style);
+    try {
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).toContain('no drift');
+      style.textContent = 'p { padding-left: 17px }'; // rewritten in place
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+      expect(container.querySelector('p')).not.toBeNull();
+    } finally {
+      style.remove(); // even when an assertion fails: the sheet must not reach the next test
+    }
+  });
+
+  it('rescans when the media of a stylesheet changes, which switches whether it applies', async () => {
+    await render(<p>text</p>);
+    const overlay = await render(<Remediation tokens={tokens} />);
+    const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
+    const style = document.createElement('style');
+    style.media = 'print';
+    style.textContent = 'p { padding-left: 17px }';
+    document.head.appendChild(style);
+    try {
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).toContain('no drift'); // a print-only sheet does not apply to the screen
+      style.media = 'all';
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+    } finally {
+      style.remove();
+    }
+  });
+
+  it('rescans when a theme attribute switches the styles', async () => {
+    await render(<p>text</p>);
+    const overlay = await render(<Remediation tokens={tokens} />);
+    const text = () => overlay.querySelector('[data-remediation-overlay]')!.textContent!;
+    const style = document.createElement('style');
+    style.textContent = '[data-theme="loud"] p { padding-left: 17px }';
+    document.head.appendChild(style);
+    try {
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).toContain('no drift');
+      document.body.setAttribute('data-theme', 'loud');
+      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      expect(text()).not.toContain('no drift');
+    } finally {
+      document.body.removeAttribute('data-theme');
+      style.remove();
+    }
   });
 
   it('renders nothing when NODE_ENV is production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
-    const container = await render();
+    const container = await render(<Remediation tokens={tokens} />);
     expect(container.innerHTML).toBe('');
   });
 
   it('renders nothing when only import.meta.env.PROD is set (Vite app builds)', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv('PROD', true);
-    const container = await render();
+    const container = await render(<Remediation tokens={tokens} />);
     expect(container.innerHTML).toBe('');
   });
 });
