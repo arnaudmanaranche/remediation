@@ -20,6 +20,14 @@ describe('overlay palette', () => {
     tracks.forEach((track, i) => expect(contrast(track, panels[i])).toBeGreaterThanOrEqual(3));
   });
 
+  it('draws the focus ring in the opaque accent, at 3:1 against the panel in light and dark (WCAG 1.4.11)', () => {
+    expect(OVERLAY_CSS).toMatch(/:focus-visible \{ outline: 3px solid var\(--accent\);/); // not blended with transparency
+    const accents = values('accent');
+    const panels = values('bg-solid');
+    expect(accents.length).toBeGreaterThanOrEqual(2);
+    accents.forEach((accent, i) => expect(contrast(accent, panels[i]), `theme ${i}`).toBeGreaterThanOrEqual(3));
+  });
+
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();
