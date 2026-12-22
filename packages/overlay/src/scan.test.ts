@@ -58,7 +58,7 @@ describe('scanElement', () => {
   it('reports one border-radius for a uniform radius, and per corner only when the corners differ', () => {
     const uniform = mount(`<div style="border-radius:5px">x</div>`);
     expect(issues(uniform.firstElementChild!)).toEqual([
-      { property: 'border-radius', value: '5px', nearest: { name: 'radius.sm', value: '4px' }, nearMiss: true },
+      { property: 'border-radius', value: '5px', nearest: { name: 'radius.sm', value: '4px' } },
     ]);
     const mixed = mount(`<div style="border-radius:5px 5px 9px 9px">x</div>`);
     expect(props(mixed.firstElementChild!).sort()).toEqual(['border-bottom-right-radius', 'border-top-left-radius']);
@@ -67,7 +67,7 @@ describe('scanElement', () => {
   it('matches a negative margin by its size and keeps the sign in the suggestion', () => {
     const host = mount(`<div style="margin-top:-9px">x</div>`);
     expect(issues(host.firstElementChild!)).toEqual([
-      { property: 'margin-top', value: '-9px', nearest: { name: 'spacing.sm', value: '-8px' }, nearMiss: true },
+      { property: 'margin-top', value: '-9px', nearest: { name: 'spacing.sm', value: '-8px' } },
     ]);
     expect(issues(mount(`<div style="margin-top:-8px">x</div>`).firstElementChild!)).toEqual([]); // exactly a token, pulled the other way
   });
