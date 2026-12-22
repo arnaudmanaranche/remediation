@@ -95,6 +95,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
   const signature = useRef('');
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
+  const pinLayerRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false); // the page layer is portalled into <body>: client only
   const pillRef = useRef<HTMLButtonElement>(null);
   const defaultsRef = useRef<ReturnType<typeof createUaDefaults> | undefined>(undefined);
@@ -259,7 +260,10 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       // the page numbers are portalled out of the root, but they are the overlay too
       const active = document.activeElement;
-      const inside = !!active?.closest(`[${OVERLAY_ATTR}]`);
+      const mine = (root: HTMLElement | null) => !!root?.contains(active);
+      const inside = mine(rootRef.current) || mine(layerRef.current) || mine(pinLayerRef.current);
+      // Focus in another overlay on the page: that one handles its own Escape.
+      if (!inside && active?.closest(`[${OVERLAY_ATTR}]`)) return;
       setOpen(false);
       if (inside) pillRef.current?.focus();
     };
@@ -526,7 +530,7 @@ function Overlay({ tokens: tokenInput, defaultOpen = false, appearance = 'auto' 
             <div ref={layerRef} className="rem-root rem-layer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
               {measuring && members.map((m, i) => (pinned[i] ? null : renderBadge(m, i)))}
             </div>
-            <div className="rem-root rem-pinlayer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
+            <div ref={pinLayerRef} className="rem-root rem-pinlayer" data-appearance={appearance} {...{ [OVERLAY_ATTR]: '' }}>
               {measuring && members.map((m, i) => (pinned[i] ? renderBadge(m, i) : null))}
             </div>
           </>,

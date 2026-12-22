@@ -240,6 +240,29 @@ describe('<Remediation />', () => {
     rect.mockRestore();
   });
 
+  it('lets each overlay handle its own Escape when two are on the page', async () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 10, y: 10, left: 10, top: 10, right: 110, bottom: 40, width: 100, height: 30, toJSON: () => ({}),
+    });
+    const container = await render(
+      <>
+        <p style={{ padding: '17px' }}>one</p>
+        <Remediation tokens={tokens} defaultOpen />
+        <Remediation tokens={tokens} defaultOpen />
+      </>
+    );
+    const pills = () => container.querySelectorAll('.rem-pill');
+    expect(container.querySelectorAll('.rem-panel')).toHaveLength(2);
+    const firstCopy = container.querySelectorAll<HTMLElement>('.rem-panel')[0].querySelector<HTMLElement>('.rem-copy')!;
+    firstCopy.focus();
+    await act(async () => {
+      firstCopy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.querySelectorAll('.rem-panel')).toHaveLength(1); // only the first closed
+    expect(document.activeElement).toBe(pills()[0]); // and focus went to its own pill
+    rect.mockRestore();
+  });
+
   it('leaves Escape alone when the host page already handled it', async () => {
     const container = await render(
       <>
