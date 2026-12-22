@@ -69,7 +69,8 @@ describe('overlay palette', () => {
     expect(declared.length).toBeGreaterThan(0);
     for (const name of declared) {
       expect(name).toMatch(/^remediation-overlay-/);
-      expect(OVERLAY_CSS).toContain(`animation: ${name}`); // used under the same name it is declared with
+      // used under exactly this name: a whole identifier in an `animation` declaration, not the prefix of a longer one
+      expect(OVERLAY_CSS).toMatch(new RegExp(`animation(?:-name)?: ${name}(?![\\w-])`));
     }
   });
 });
