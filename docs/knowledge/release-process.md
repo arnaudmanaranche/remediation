@@ -1,7 +1,19 @@
 # Release process
 
-Only `packages/cli` (npm package `remediation`) is released. The website is not
-published to a registry.
+`packages/cli` (npm `remediation`) is the released package. `packages/overlay` (npm
+`remediation-overlay`) is a **scaffold that is not released yet**: it is `private: true`.
+Both are release-please components with their own release PR
+(`separate-pull-requests: true`). The website is not published to a registry.
+
+**Caveat:** release-please does not honor `private`, so a `feat(overlay)` / `fix(overlay)`
+commit still opens an overlay release PR. `publish.yml` skips a private overlay with a
+warning, but remove `private` in the PR that makes the overlay publishable (and extend
+`NPM_TOKEN`, below) before merging its release PR.
+
+Tags are `<package>-v<version>` (`remediation-v1.3.0`, `remediation-overlay-v0.1.0`).
+`publish.yml` picks the package to publish from the release tag; `workflow_dispatch`
+publishes the CLI. `NPM_TOKEN` must be allowed to publish **each** package name — a
+token scoped to `remediation` alone gets a misleading `404` on `remediation-overlay`.
 
 - **release-please** manages versioning + CHANGELOG from Conventional Commits:
   `.github/workflows/release-please.yml`, `release-please-config.json`,
@@ -9,7 +21,7 @@ published to a registry.
   `pre-major: true`, so the first breaking commit (`feat!:` / BREAKING CHANGE)
   after a 0.x release bumps straight to **1.0.0** instead of 0.19.0. Preserve
   this flag — removing it silently reverts to 0.x bumps forever.
-- **`.github/workflows/publish.yml`** publishes to npm on release.
+- **`.github/workflows/publish.yml`** publishes to npm on release (per package, by tag).
 - Changelog sections: `feat` → Features, `fix` → Bug Fixes, `perf` → Performance.
   `refactor` and `chore` are hidden.
 
