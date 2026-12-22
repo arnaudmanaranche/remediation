@@ -197,7 +197,7 @@ export function Dashboard() {
           </section>
 
           <section className="card">
-            <div className="tabs" role="tablist" onKeyDown={onTabKey}>
+            <div className="tabs" role="tablist" aria-label="Records" onKeyDown={onTabKey}>
               {TABS.map((t) => (
                 <button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} tabIndex={tab === t ? 0 : -1} aria-controls="records-panel" className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
                   {t[0].toUpperCase() + t.slice(1)}
