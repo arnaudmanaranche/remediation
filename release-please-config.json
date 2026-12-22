@@ -5,7 +5,7 @@
     "packages/cli": {
       "release-type": "node",
       "package-name": "remediation",
-      "pre-major": true,
+      "bump-minor-pre-major": true,
       "changelog-sections": [
         {
           "type": "feat",
@@ -34,7 +34,7 @@
     "packages/overlay": {
       "release-type": "node",
       "package-name": "remediation-overlay",
-      "pre-major": true,
+      "bump-minor-pre-major": true,
       "changelog-sections": [
         {
           "type": "feat",
