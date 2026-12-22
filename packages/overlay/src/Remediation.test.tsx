@@ -436,6 +436,22 @@ describe('<Remediation />', () => {
       rect.mockRestore();
     });
 
+    it('says how many owning components it leaves out when the elements are one kind but the components are many', async () => {
+      const A = () => <li className="item" style={{ paddingLeft: '17px' }}>a</li>;
+      const B = () => <li className="item" style={{ paddingLeft: '17px' }}>b</li>;
+      const C = () => <li className="item" style={{ paddingLeft: '17px' }}>c</li>;
+      const D = () => <li className="item" style={{ paddingLeft: '17px' }}>d</li>;
+      const container = await render(
+        <>
+          <ul><A /><B /><C /><D /></ul>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const text = container.querySelector('.rem-row .rem-name')!.textContent!;
+      expect(text).toContain('in A, B +2 more');
+      expect(text).toContain('4 elements');
+    });
+
     it('lights up every member when the row (or any of its numbers) is active', async () => {
       const rect = withLayout();
       const container = await render(list);

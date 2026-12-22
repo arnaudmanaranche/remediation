@@ -548,7 +548,12 @@ function Affected({ group }: { group: Group }): ReactElement {
         </Fragment>
       ))}
       {more > 0 && <span> +{more} more</span>}
-      {byElement && components.length > 0 && <span> in {components.slice(0, 2).join(', ')}</span>}
+      {byElement && components.length > 0 && (
+        <span>
+          {' '}in {components.slice(0, 2).join(', ')}
+          {components.length > 2 && ` +${components.length - 2} more`}
+        </span>
+      )}
       <span> · {group.drifts.length} elements</span>
     </>
   );
