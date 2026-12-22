@@ -52,10 +52,15 @@ describe('overlay palette', () => {
   });
 
   it('lets reduced transparency switch the panel blur off: its override comes after the rule it overrides', () => {
-    const blur = OVERLAY_CSS.lastIndexOf('backdrop-filter: blur');
-    const off = OVERLAY_CSS.indexOf('backdrop-filter: none');
-    expect(blur).toBeGreaterThan(-1);
-    expect(off).toBeGreaterThan(blur); // equal specificity: the later rule wins
+    // the prefixed and the standard property are separate declarations; each needs its own override after it
+    for (const prop of ['-webkit-backdrop-filter', 'backdrop-filter']) {
+      // `(?<![\w-])` so the standard name does not match inside the prefixed one
+      const last = (value: string) => Math.max(...[...OVERLAY_CSS.matchAll(new RegExp(`(?<![\\w-])${prop}: ${value}`, 'g'))].map((m) => m.index!), -1);
+      const blur = last('blur');
+      const off = last('none');
+      expect(blur, `${prop} blur`).toBeGreaterThan(-1);
+      expect(off, `${prop} none`).toBeGreaterThan(blur); // equal specificity: the later rule wins
+    }
   });
 
   it('only styles .rem-root on elements that carry the overlay attribute, so a host element with that class is left alone', () => {
