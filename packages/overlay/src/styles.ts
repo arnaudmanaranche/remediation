@@ -87,9 +87,10 @@ ${ROOT} .rem-badge {
   position: absolute; pointer-events: auto;
   background: var(--label); color: var(--bg-solid); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
-/* A finding on many elements: the first shows the number, the rest are quiet dots until it is active. */
+/* A finding on many elements: the first shows the number, the rest are quiet dots until it is active.
+   The dot carries a 1px ring in the panel colour, so it stays visible when the host page's theme differs from the overlay's. */
 ${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"]) { padding: 0; background: transparent; box-shadow: none; font-size: 0; color: transparent; }
-${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"])::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--label); opacity: 0.5; }
+${ROOT} .rem-badge[data-repeat="true"]:not([data-active="true"])::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--label); opacity: 0.6; box-shadow: 0 0 0 1px var(--bg-solid); }
 ${ROOT} .rem-badge[data-active="true"], ${ROOT} .rem-row[data-active="true"] .rem-num { background: var(--mark); color: var(--on-mark); }
 
 /* Dock: panel + pill */

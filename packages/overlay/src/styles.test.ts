@@ -54,6 +54,10 @@ describe('overlay palette', () => {
     expect(indent).toBe(num + gap);
   });
 
+  it('rings the quiet dot in the panel colour, so it shows on a host page whose theme differs from the overlay', () => {
+    expect(OVERLAY_CSS).toMatch(/\[data-repeat="true"\][^{]*::before \{[^}]*box-shadow: 0 0 0 1px var\(--bg-solid\)/);
+  });
+
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();
