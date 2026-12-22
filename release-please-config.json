@@ -34,6 +34,7 @@
     "packages/overlay": {
       "release-type": "node",
       "package-name": "remediation-overlay",
+      "initial-version": "0.1.0",
       "bump-minor-pre-major": true,
       "changelog-sections": [
         {

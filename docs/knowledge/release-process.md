@@ -11,8 +11,10 @@ warning, but remove `private` in the PR that makes the overlay publishable (and 
 `NPM_TOKEN`, below) before merging its release PR.
 
 **Pre-1.0 versioning:** the overlay is at `0.0.0` and the config sets `bump-minor-pre-major`
-(release-please has no `pre-major` option; it was ignored and proposed `1.0.0`), so a `feat`
-bumps `0.x` to the next minor (first release `0.1.0`) and a breaking change stays below 1.0.
+(release-please has no `pre-major` option), so a `feat` bumps `0.x` to the next minor and a
+breaking change stays below 1.0. With no release tag yet, release-please starts a package at
+`1.0.0` whatever the manifest says, so the overlay sets `initial-version: 0.1.0` (remove it after the
+first release).
 
 Tags are `<package>-v<version>` (`remediation-v1.3.0`, `remediation-overlay-v0.1.0`).
 `publish.yml` picks the package to publish from the release tag; `workflow_dispatch`
