@@ -249,9 +249,15 @@ describe('pinnedFlags and fixed containing blocks', () => {
       <div style="filter:blur(0px)"><section><i id="f" style="position:fixed"></i></section></div>
       <div style="contain:paint"><i id="c" style="position:fixed"></i></div>
       <div style="will-change:transform"><i id="w" style="position:fixed"></i></div>
+      <div style="translate:10px 0"><i id="tr" style="position:fixed"></i></div>
+      <div style="rotate:5deg"><i id="ro" style="position:fixed"></i></div>
+      <div style="scale:1.1"><i id="sc" style="position:fixed"></i></div>
+      <div style="container-type:size"><i id="cq" style="position:fixed"></i></div>
       <div><i id="plain" style="position:fixed"></i></div>`);
     const q = (s: string) => host.querySelector(s)!;
-    expect(pinnedFlags([q('#t'), q('#f'), q('#c'), q('#w'), q('#plain')])).toEqual([false, false, false, false, true]);
+    expect(pinnedFlags(['#t', '#f', '#c', '#w', '#tr', '#ro', '#sc', '#cq', '#plain'].map(q))).toEqual([
+      false, false, false, false, false, false, false, false, true,
+    ]);
   });
 
   it('still pins what is inside a truly fixed bar even when the bar has its own transform', () => {

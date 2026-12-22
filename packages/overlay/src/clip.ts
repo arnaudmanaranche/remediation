@@ -159,16 +159,7 @@ export function pinnedFlags(elements: Element[], win: Window = window): boolean[
     if (!el || el === win.document.documentElement) return false;
     const known = boundMemo.get(el);
     if (known !== undefined) return known;
-    const cs = win.getComputedStyle(el);
-    const none = (v: string) => !v || v === 'none';
-    const establishes =
-      !none(cs.transform) ||
-      !none(cs.perspective) ||
-      !none(cs.filter) ||
-      !none(cs.getPropertyValue('backdrop-filter')) ||
-      /transform|perspective|filter/.test(cs.willChange) ||
-      /layout|paint|strict|content/.test(cs.contain);
-    const result = establishes || documentBound(el.parentElement);
+    const result = formsContainingBlock(win.getComputedStyle(el)) || documentBound(el.parentElement);
     boundMemo.set(el, result);
     return result;
   };
