@@ -137,7 +137,8 @@ ${ROOT} .rem-row:hover .rem-copy, ${ROOT} .rem-row:focus-within .rem-copy, ${ROO
 ${ROOT} .rem-copy:hover { background: var(--fill-strong); color: var(--label); }
 ${ROOT} .rem-copy[data-state="failed"] { color: var(--red); }
 
-${ROOT} .rem-issues { margin: 2px 0 0 24px; }
+/* Lines up under the row's name: the number's minimum width (18) plus the row-head gap (8). */
+${ROOT} .rem-issues { margin: 2px 0 0 26px; }
 ${ROOT} .rem-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 3px 6px; margin: 0 -6px; border-radius: 6px; }
 ${ROOT} .rem-issue[data-previewable]:hover { background: color-mix(in srgb, var(--fill-strong) 45%, transparent); }
 ${ROOT} .rem-prop { font-size: 12px; color: var(--muted); }

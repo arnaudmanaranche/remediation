@@ -46,6 +46,14 @@ describe('overlay palette', () => {
     expect(OVERLAY_CSS).toMatch(/\.rem-pin \{[^}]*outline: 2px solid var\(--mark\); outline: 2px solid color-mix/);
   });
 
+  it('indents a row\'s issues under its name: the number\'s minimum width plus the row gap', () => {
+    const num = Number(/\.rem-badge, [^{,]*\.rem-num \{[^}]*min-width: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const gap = Number(/\.rem-row-head \{[^}]*gap: (\d+)px/.exec(OVERLAY_CSS)?.[1]);
+    const indent = Number(/\.rem-issues \{ margin: [^;]*? (\d+)px; \}/.exec(OVERLAY_CSS)?.[1]);
+    expect(num + gap).toBeGreaterThan(0);
+    expect(indent).toBe(num + gap);
+  });
+
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();
