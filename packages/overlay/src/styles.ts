@@ -75,7 +75,7 @@ ${ROOT} .rem-mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo,
 /* Every drift gets a small number on the page, the same number as its row in the panel. Only the
    active one (hovered/focused, on the page or in the panel) turns amber and shows its extent: a soft
    outline 2px off the element, copying its corner radii (set inline). */
-${ROOT} .rem-pin { position: absolute; outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
+${ROOT} .rem-pin { position: absolute; outline: 2px solid var(--mark); outline: 2px solid color-mix(in srgb, var(--mark) 78%, transparent); background: color-mix(in srgb, var(--mark) 8%, transparent); pointer-events: none; }
 ${ROOT} .rem-badge, ${ROOT} .rem-num {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   display: flex; align-items: center; justify-content: center;

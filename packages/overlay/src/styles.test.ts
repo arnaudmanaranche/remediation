@@ -42,6 +42,10 @@ describe('overlay palette', () => {
     });
   });
 
+  it('declares an opaque outline before the blended one, for browsers that cannot parse color-mix()', () => {
+    expect(OVERLAY_CSS).toMatch(/\.rem-pin \{[^}]*outline: 2px solid var\(--mark\); outline: 2px solid color-mix/);
+  });
+
   it('gives the 18px page badge a 24px hit area', () => {
     const rule = /\.rem-badge::after \{[^}]*inset: -(\d+)px/.exec(OVERLAY_CSS);
     expect(rule).not.toBeNull();
