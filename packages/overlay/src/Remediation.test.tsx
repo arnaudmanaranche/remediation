@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
-import { Remediation } from './Remediation.js';
+import { IssueRow, Remediation } from './Remediation.js';
 import { tokensFromConfig } from './tokens.js';
 import { OVERLAY_CSS } from './styles.js';
 
@@ -17,6 +17,7 @@ afterEach(async () => {
   // Unmount before clearing the DOM so no React root leaks between tests.
   await act(async () => mounted.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
+  document.head.querySelectorAll('style').forEach((s) => s.remove()); // sheets a test added, even if it failed halfway
 });
 
 async function render(app: React.ReactElement) {
@@ -262,6 +263,163 @@ describe('<Remediation />', () => {
     expect(container.querySelector('.rem-badge')).toBeNull();
   });
 
+  describe('previewing a fix on the page', () => {
+    const hover = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    const leave = (el: Element) =>
+      act(async () => { el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })); });
+    const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+
+    it('applies the token while a row is hovered, keeps the drift listed, and restores the style attribute verbatim', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const button = container.querySelector<HTMLElement>('#b')!;
+      const before = button.getAttribute('style');
+      const row = container.querySelector('.rem-row')!;
+
+      await hover(row);
+      expect(button.style.getPropertyValue('padding-left')).toBe('16px');
+      expect(button.style.getPropertyPriority('padding-left')).toBe('important');
+      await settle(); // longer than the rescan debounce: the drift must not disappear mid-preview
+      expect(container.querySelector('.rem-row')).not.toBeNull();
+
+      await leave(row);
+      expect(button.getAttribute('style')).toBe(before);
+    });
+
+    it('does not rescan after the overlay unmounts with a change missed during a preview', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      await hover(container.querySelector('.rem-row')!);
+      await act(async () => { document.body.appendChild(document.createElement('i')); });
+      await settle(); // the rescan fires mid-preview and is held back as a missed change
+      const spy = vi.spyOn(window, 'getComputedStyle');
+      await act(async () => mounted.pop()!.unmount()); // the preview ends, which schedules the held-back rescan
+      await settle();
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('ends the preview when the panel closes under the pointer (the row never gets a mouseleave)', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const button = container.querySelector<HTMLElement>('#b')!;
+      const before = button.getAttribute('style');
+      const row = container.querySelector('.rem-row')!;
+
+      await hover(row);
+      expect(button.style.getPropertyValue('padding-left')).toBe('16px');
+      await act(async () => {
+        row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+      expect(container.querySelector('.rem-panel')).toBeNull();
+      expect(button.getAttribute('style')).toBe(before); // restored, not left rewritten
+    });
+
+    describe('hover and focus together', () => {
+      const setup = async () => {
+        const container = await render(
+          <>
+            <button id="b" style={{ color: '#2563ec', padding: '17px' }}>buy</button>
+            <Remediation tokens={tokens} defaultOpen />
+          </>
+        );
+        const button = container.querySelector<HTMLElement>('#b')!;
+        const row = container.querySelector('.rem-row')!;
+        const lines = Array.from(row.querySelectorAll('.rem-issue'));
+        return { button, row, lines, copy: row.querySelector<HTMLElement>('.rem-copy')! };
+      };
+      const previewed = (b: HTMLElement) => ({ color: b.style.color, padding: b.style.paddingLeft });
+
+      it('keeps the preview from a focused control when the pointer leaves the row', async () => {
+        const { button, row, copy } = await setup();
+        await act(async () => copy.focus());
+        await hover(row);
+        await leave(row);
+        expect(previewed(button).padding).toBe('16px'); // focus still holds the row preview
+        await act(async () => copy.blur());
+        expect(previewed(button).padding).toBe('17px'); // now both ended
+      });
+
+      it('keeps the preview from the pointer when focus leaves the row', async () => {
+        const { button, row, copy } = await setup();
+        await hover(row);
+        await act(async () => copy.focus());
+        await act(async () => copy.blur());
+        expect(previewed(button).padding).toBe('16px'); // still hovering
+        await leave(row);
+        expect(previewed(button).padding).toBe('17px');
+      });
+
+      it('falls back to the whole row, not to nothing, when the pointer moves from a line back to the row', async () => {
+        const { button, row, lines } = await setup();
+        const paddingLine = lines.find((li) => li.textContent?.includes('padding-left'))!;
+        await hover(row);
+        await hover(paddingLine);
+        expect(previewed(button).padding).toBe('16px');
+        expect(previewed(button).color).toBe('rgb(37, 99, 236)'); // the colour is untouched: only that line is previewed now
+        // the pointer moves from the line to the row header: still inside the row
+        await act(async () => {
+          paddingLine.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: row.querySelector('.rem-row-head') }));
+        });
+        expect(previewed(button).color).toBe('rgb(37, 99, 235)'); // the row's full preview is back
+      });
+    });
+
+    it('keeps an inline-style update the app makes while the preview is showing', async () => {
+      const container = await render(
+        <>
+          <button id="b" style={{ color: '#2563eb', padding: '17px' }}>buy</button>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const button = container.querySelector<HTMLElement>('#b')!;
+      const row = container.querySelector('.rem-row')!;
+
+      await hover(row);
+      expect(button.style.getPropertyValue('padding-left')).toBe('16px'); // previewing
+      button.style.marginTop = '5px'; // the app updates the element meanwhile (animation, drag…)
+      await leave(row);
+
+      expect(button.style.getPropertyValue('padding-left')).toBe('17px'); // the preview is gone
+      expect(button.style.marginTop).toBe('5px'); // the app's change was not reverted
+    });
+
+    it('previews only the hovered line, and removes a style attribute that did not exist', async () => {
+      // Drift comes from a stylesheet rule, so the element has no inline style attribute at all.
+      const sheet = document.createElement('style');
+      sheet.textContent = '.x { padding-top: 17px; padding-bottom: 8px }';
+      document.head.appendChild(sheet);
+      const container = await render(
+        <>
+          <p id="p" className="x">text</p>
+          <Remediation tokens={tokens} defaultOpen />
+        </>
+      );
+      const p = container.querySelector<HTMLElement>('#p')!;
+      expect(p.hasAttribute('style')).toBe(false);
+
+      const line = Array.from(container.querySelectorAll('.rem-issue')).find((el) => el.textContent!.includes('padding-top'))!;
+      await hover(line);
+      expect(p.style.getPropertyValue('padding-top')).toBe('16px');
+      expect(p.style.getPropertyValue('padding-bottom')).toBe(''); // other lines untouched
+
+      await leave(line);
+      await leave(container.querySelector('.rem-row')!);
+      expect(p.hasAttribute('style')).toBe(false);
+    });
+  });
+
   it('ships its stylesheet verbatim when rendered to a string (selectors with quotes stay valid)', () => {
     const html = renderToStaticMarkup(<Remediation tokens={tokens} />);
     expect(html).toContain(OVERLAY_CSS);
@@ -279,5 +437,38 @@ describe('<Remediation />', () => {
     vi.stubEnv('PROD', true);
     const container = await render(<Remediation tokens={tokens} />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('<IssueRow />', () => {
+  const withToken = { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' } };
+  const withoutToken = { property: 'padding-left', value: '17px' };
+
+  async function renderRow(issue: typeof withToken | typeof withoutToken, onPreview: (i: unknown) => void) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    mounted.push(root);
+    await act(async () => root.render(<ul><IssueRow issue={issue} onPreview={onPreview} /></ul>));
+    return container.querySelector('li')!;
+  }
+  const fire = (el: Element, type: 'mouseover' | 'mouseout') =>
+    act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: type === 'mouseout' ? document.body : null })); });
+
+  it('previews on hover when there is a suggested token', async () => {
+    const onPreview = vi.fn();
+    const li = await renderRow(withToken, onPreview);
+    await fire(li, 'mouseover');
+    expect(onPreview).toHaveBeenLastCalledWith(withToken);
+    await fire(li, 'mouseout');
+    expect(onPreview).toHaveBeenLastCalledWith(null);
+  });
+
+  it('claims no preview, and cannot end the row\'s own, when there is no suggested token', async () => {
+    const onPreview = vi.fn();
+    const li = await renderRow(withoutToken, onPreview);
+    await fire(li, 'mouseover');
+    await fire(li, 'mouseout');
+    expect(onPreview).not.toHaveBeenCalled();
   });
 });

@@ -32,21 +32,21 @@ describe('scanElement', () => {
     expect(issues(host.firstElementChild!)).toEqual([]);
   });
 
-  it('flags an off-token colour with the nearest token and marks a near miss', () => {
+  it('flags an off-token colour with the nearest token', () => {
     const host = mount(`<p style="color:#2563ec">x</p>`);
     const [issue] = issues(host.firstElementChild!);
-    expect(issue).toMatchObject({ property: 'color', value: '#2563ec', nearMiss: true, nearest: { name: 'colors.primary', value: '#2563eb' } });
+    expect(issue).toMatchObject({ property: 'color', value: '#2563ec', nearest: { name: 'colors.primary', value: '#2563eb' } });
   });
 
-  it('does not call a distant colour a near miss', () => {
+  it('still suggests the nearest token for a colour that is nowhere near one', () => {
     const host = mount(`<p style="color:#ff00ff">x</p>`);
-    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', nearMiss: false });
+    expect(issues(host.firstElementChild!)[0]).toMatchObject({ property: 'color', value: '#ff00ff', nearest: { name: 'colors.primary', value: '#2563eb' } }); // #ff00ff is 240 from the blue, 255 from white
   });
 
   it('flags off-scale spacing and suggests the closest step', () => {
     const host = mount(`<div style="padding-left:17px">x</div>`);
     expect(issues(host.firstElementChild!)).toEqual([
-      { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' }, nearMiss: true },
+      { property: 'padding-left', value: '17px', nearest: { name: 'spacing.md', value: '16px' } },
     ]);
   });
 
@@ -58,7 +58,7 @@ describe('scanElement', () => {
   it('reports one border-radius for a uniform radius, and per corner only when the corners differ', () => {
     const uniform = mount(`<div style="border-radius:5px">x</div>`);
     expect(issues(uniform.firstElementChild!)).toEqual([
-      { property: 'border-radius', value: '5px', nearest: { name: 'radius.sm', value: '4px' }, nearMiss: true },
+      { property: 'border-radius', value: '5px', nearest: { name: 'radius.sm', value: '4px' } },
     ]);
     const mixed = mount(`<div style="border-radius:5px 5px 9px 9px">x</div>`);
     expect(props(mixed.firstElementChild!).sort()).toEqual(['border-bottom-right-radius', 'border-top-left-radius']);
@@ -67,7 +67,7 @@ describe('scanElement', () => {
   it('matches a negative margin by its size and keeps the sign in the suggestion', () => {
     const host = mount(`<div style="margin-top:-9px">x</div>`);
     expect(issues(host.firstElementChild!)).toEqual([
-      { property: 'margin-top', value: '-9px', nearest: { name: 'spacing.sm', value: '-8px' }, nearMiss: true },
+      { property: 'margin-top', value: '-9px', nearest: { name: 'spacing.sm', value: '-8px' } },
     ]);
     expect(issues(mount(`<div style="margin-top:-8px">x</div>`).firstElementChild!)).toEqual([]); // exactly a token, pulled the other way
   });
@@ -77,7 +77,7 @@ describe('scanElement', () => {
     const scan = (style: string) => scanElement(mount(`<div style="${style}">x</div>`).firstElementChild!, signed, window, ua);
     expect(scan('margin-top:-4px')).toEqual([]); // exactly the negative token (not "mirrored" to +4)
     expect(scan('margin-top:-8px')).toEqual([]); // the positive token pulled the other way
-    expect(scan('margin-top:-7px')).toEqual([{ property: 'margin-top', value: '-7px', nearest: { name: 'spacing.sm', value: '-8px' }, nearMiss: true }]);
+    expect(scan('margin-top:-7px')).toEqual([{ property: 'margin-top', value: '-7px', nearest: { name: 'spacing.sm', value: '-8px' } }]);
   });
 
   it('ignores zero, auto, transparent and unrelated values', () => {
